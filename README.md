@@ -69,6 +69,14 @@ bonsai check                                       # audit schema conventions an
 - **Tamper-evidence, not authentication:** `--author` is self-declared. `verify` checks the hash chain against `<store>/log.db.head` and re-hashes stored blobs.
 - **Permissions:** Stores default to `~/.bonsai/` (override with `--root` or `$BONSAI_ROOT`) and are created owner-only (`0700`/`0600`).
 
+## Data safety & security
+
+A Trunk is just a directory (`cas/` + `log.db` + `log.db.head`); there is no
+automatic backup or replication. See [docs/data-safety.md](docs/data-safety.md)
+for what the log guarantees, what `bonsai verify` detects (and misses), and how
+to back up and restore a Trunk. For private vulnerability reporting and the
+security model, see [SECURITY.md](SECURITY.md).
+
 ## Repository Layout
 
 The Rust workspace in `rust/` follows a strict one-way dependency stack (`substrate <- projection <- retrieval <- bonsai`):
@@ -84,6 +92,8 @@ The Rust workspace in `rust/` follows a strict one-way dependency stack (`substr
 | `rust/crates/bonsai-viewer/` | Read-only local web viewer (`bonsai-viewer`) |
 | `rust/conformance/` | Golden test vectors from the Python reference, replayed by Rust tests |
 | `docs/agent-guide.md` | Agent-facing CLI rules and recipes |
+| `docs/data-safety.md` | Backups, verification, failure modes, and recovery |
+| `SECURITY.md` | Private vulnerability reporting and security model |
 | `opencode/` | Optional OpenCode TUI plugin for reviewing the approval queue |
 | `contrib/systemd/` | Example systemd units for `bonsai-refresh` and `bonsai-watch` |
 
