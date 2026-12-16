@@ -108,6 +108,7 @@ The Rust workspace in `rust/` follows a strict one-way dependency stack (`substr
 | `docs/data-safety.md` | Backups, verification, failure modes, and recovery |
 | `docs/supply-chain.md` | Dependency, license, advisory, and flake-input policy |
 | `rust/deny.toml` | `cargo deny` configuration (advisories, licenses, bans, sources) |
+| `docs/testing.md` | Test layers: unit, integration, conformance, currency, property tests, and fuzzing |
 | `SECURITY.md` | Private vulnerability reporting and security model |
 | `docs/releasing.md` | Release model and release checklist |
 | `CHANGELOG.md` | Release history (Keep a Changelog format) |

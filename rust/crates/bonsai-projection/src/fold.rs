@@ -416,16 +416,20 @@ pub fn event_provenance(log: &Log, event: &Event) -> Provenance {
 
 /// Fold the log prefix ``[0..seq]`` (inclusive); ``seq=None`` folds all of it.
 pub fn fold(log: &Log, seq: Option<u64>) -> Fold {
-    let all = log.events();
-    let mut events: Vec<Event> = Vec::new();
-    for event in all {
-        if let Some(s) = seq {
-            if event.seq > s {
-                break;
-            }
-        }
-        events.push(event);
-    }
+    fold_events(log, &log.events(), seq)
+}
+
+/// Fold an event slice (such as `log.events()`, possibly shuffled), using
+/// `log` only for CAS lookups. Events are filtered to the `seq` prefix and
+/// ordered by `seq` before folding, so any permutation of the same events
+/// yields the same `Fold`.
+pub fn fold_events(log: &Log, events: &[Event], seq: Option<u64>) -> Fold {
+    let mut events: Vec<Event> = events
+        .iter()
+        .filter(|event| seq.map_or(true, |s| event.seq <= s))
+        .cloned()
+        .collect();
+    events.sort_by_key(|event| event.seq);
     let covered = events.last().map(|e| e.seq).unwrap_or(0);
 
     let mut dead: HashSet<String> = HashSet::new();

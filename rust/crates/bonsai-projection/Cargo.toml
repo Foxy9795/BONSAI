@@ -10,3 +10,6 @@ publish.workspace = true
 [dependencies]
 bonsai-substrate = { path = "../bonsai-substrate" }
 serde_json = { version = "1.0", features = ["preserve_order"] }
+
+[dev-dependencies]
+proptest = "1.12.0"
