@@ -83,6 +83,43 @@ impl LocalBackend {
         Ok(())
     }
 
+    /// Re-apply shared (`02770`/`0660`) modes to an existing CAS tree.
+    ///
+    /// When a private store is moved under a setgid parent (or converted with
+    /// `--shared`), blobs and fanout directories written earlier still carry
+    /// owner-only modes. Repair them so the next group member can read the
+    /// whole store, not just newly written blobs. Symlinks are skipped; errors
+    /// are best-effort, matching the permission handling on the write path.
+    #[cfg(unix)]
+    pub fn ensure_shared_permissions(&self) {
+        fn chmod(path: &Path, mode: u32) {
+            let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode));
+        }
+        fn walk(dir: &Path) {
+            chmod(dir, 0o2770);
+            let Ok(entries) = std::fs::read_dir(dir) else {
+                return;
+            };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                let Ok(meta) = std::fs::symlink_metadata(&path) else {
+                    continue;
+                };
+                if meta.file_type().is_symlink() {
+                    continue;
+                }
+                if meta.is_dir() {
+                    walk(&path);
+                } else if meta.is_file() {
+                    chmod(&path, 0o660);
+                }
+            }
+        }
+        if self.root.is_dir() {
+            walk(&self.root);
+        }
+    }
+
     fn get(&self, digest: &str) -> Result<Vec<u8>, CasError> {
         match std::fs::read(self.path(digest)) {
             Ok(bytes) => Ok(bytes),
@@ -125,6 +162,12 @@ impl Cas {
     pub fn get(&self, digest: &str) -> Result<Vec<u8>, CasError> {
         validate_digest(digest)?;
         self.backend.get(digest)
+    }
+
+    /// Re-apply shared (`02770`/`0660`) modes to the existing CAS tree.
+    #[cfg(unix)]
+    pub fn ensure_shared_permissions(&self) {
+        self.backend.ensure_shared_permissions();
     }
 
     /// Whether the bytes stored under ``digest`` hash back to it.

@@ -23,4 +23,4 @@ pub use events::{
     RejectReason, ValidationError, WithdrawReason,
 };
 pub use identity::{canonical_json, claim_id, is_digest, normalize_json, sha256_hex, Span};
-pub use log::{Accept, Event, Log, Reject};
+pub use log::{Accept, Event, Log, Reject, SharedMode};

@@ -87,6 +87,15 @@ pub fn open(root: &Path) -> Contract {
     Contract::open(root)
 }
 
+/// Open the store, optionally forcing shared (`02770`/`0660`) modes.
+pub fn open_with_shared(root: &Path, shared: bool) -> Contract {
+    if shared {
+        Contract::open_shared(root)
+    } else {
+        Contract::open(root)
+    }
+}
+
 pub fn read_bytes(path: &str) -> Result<Vec<u8>, CliError> {
     std::fs::read(path).map_err(|e| CliError(e.to_string()))
 }

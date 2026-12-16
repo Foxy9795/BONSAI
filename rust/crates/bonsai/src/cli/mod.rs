@@ -33,7 +33,12 @@ pub struct Cli {
 
 #[derive(Subcommand, Debug)]
 pub enum Command {
-    Init,
+    Init {
+        /// Create the store with shared group permissions (02770/0660), even
+        /// when its parent directory is not setgid.
+        #[arg(long)]
+        shared: bool,
+    },
     Put {
         file: String,
     },
@@ -41,6 +46,10 @@ pub enum Command {
         name: String,
         #[arg(long)]
         path: Option<String>,
+        /// Create the store with shared group permissions (02770/0660), even
+        /// when its parent directory is not setgid.
+        #[arg(long)]
+        shared: bool,
     },
     Climb {
         name: Option<String>,
@@ -534,9 +543,9 @@ fn dispatch(cli: Cli) -> Result<i32, CliError> {
         Diff { a, b } => read::cmd_diff(root, trunk, &a, &b),
         History { uri, full } => read::cmd_history(root, trunk, &uri, full),
         Tracked { stale, deep, json } => read::cmd_tracked(root, trunk, stale, deep, json),
-        Init => Ok(write::cmd_init(root, trunk)),
+        Init { shared } => Ok(write::cmd_init(root, trunk, shared)),
         Put { file } => Ok(write::cmd_put(root, trunk, &file)),
-        Plant { name, path } => Ok(write::cmd_plant(trunk, &name, path.as_deref())),
+        Plant { name, path, shared } => Ok(write::cmd_plant(trunk, &name, path.as_deref(), shared)),
         Climb { name, json } => Ok(write::cmd_climb(trunk, name.as_deref(), json)),
         Chop {
             name,

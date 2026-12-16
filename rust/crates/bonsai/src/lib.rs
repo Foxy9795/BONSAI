@@ -25,7 +25,7 @@ use bonsai_retrieval::search::{search as search_records, Hit};
 use bonsai_substrate::cas::Cas;
 use bonsai_substrate::events::EventType;
 use bonsai_substrate::identity::Span;
-use bonsai_substrate::log::Log;
+use bonsai_substrate::log::{Log, SharedMode};
 use serde_json::Value;
 /// The read/write split over a CAS and a Log.
 pub struct Contract {
@@ -43,8 +43,23 @@ impl Contract {
 
     /// Open the store rooted at ``root`` (``root/log.db`` + ``root/cas``).
     pub fn open(root: impl AsRef<Path>) -> Contract {
+        Contract::open_with_mode(root, SharedMode::Auto)
+    }
+
+    /// Open the store rooted at ``root`` with an explicit shared-mode choice.
+    pub fn open_with_mode(root: impl AsRef<Path>, shared_mode: SharedMode) -> Contract {
         let root = root.as_ref();
-        Contract::new(root.join("log.db"), Cas::local(root.join("cas")))
+        let cas = Cas::local(root.join("cas"));
+        Contract {
+            cas: cas.clone(),
+            log: Log::with_mode(root.join("log.db"), cas, shared_mode),
+        }
+    }
+
+    /// Open the store rooted at ``root`` with shared (setgid) modes forced,
+    /// even when its parent directory is not setgid.
+    pub fn open_shared(root: impl AsRef<Path>) -> Contract {
+        Contract::open_with_mode(root, SharedMode::Shared)
     }
 
     /// Open an existing store read-only: no DDL, no permission changes, no

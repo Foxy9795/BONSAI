@@ -80,7 +80,7 @@ bonsai check                                       # audit schema conventions an
 - **Trunks** are fully isolated stores (own CAS + log). Searches never cross Trunks.
 - **Agent policy** is per-Trunk: `forbidden` rejects agent writes; `suggestions` (default) queues them as `rejected-claim` proposals for human `approve`/`decline`; `first-party` lets agents write directly (except `choice` facts, `approval`, `sensitivity-mark`, and `policy-set`, which always require human/root).
 - **Tamper-evidence, not authentication:** `--author` is self-declared. `verify` checks the hash chain against `<store>/log.db.head` and re-hashes stored blobs.
-- **Permissions:** Stores default to `~/.bonsai/` (override with `--root` or `$BONSAI_ROOT`) and are created owner-only (`0700`/`0600`).
+- **Permissions:** Stores default to `~/.bonsai/` (override with `--root` or `$BONSAI_ROOT`) and are created owner-only (`0700`/`0600`). Under a `setgid` parent directory (or with `bonsai plant --shared` / `bonsai init --shared`) they use shared group modes (`02770`/`0660`).
 
 ## Data safety & security
 

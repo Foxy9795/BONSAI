@@ -29,6 +29,12 @@ atomically with a temporary file plus rename after each event is inserted.
 Permissions default to owner-only: directories `0700`, files `0600`. In a
 `setgid` shared directory the store uses `02770` / `0660` so a group can share
 it; that is a deliberate opt-in and means every group member can read the notes.
+`bonsai init --shared` and `bonsai plant <name> --shared` opt a store in
+explicitly even when its parent directory is not setgid, and the store
+directory keeps its setgid bit so later opens stay shared. If a private store
+is moved under a setgid parent, the next non-read-only open warns and repairs
+the store (including existing CAS blobs) to the shared modes instead of
+leaving it silently private.
 
 ## What the log guarantees
 

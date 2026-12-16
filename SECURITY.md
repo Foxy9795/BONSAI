@@ -45,7 +45,9 @@ The design is documented in [README.md](README.md) and
   signatures or trusted keys. Someone who can rewrite the whole store and
   recompute every hash can produce a valid-looking replacement history.
 - **Local and unencrypted at rest.** Stores default to owner-only permissions
-  (`0700` directories, `0600` files), but the log and CAS are plaintext.
+  (`0700` directories, `0600` files), but the log and CAS are plaintext. Shared
+  mode (`02770`/`0660`) is opt-in via a setgid parent or `--shared` and exposes
+  the store to the owning group.
   `bonsai mark` sensitivity levels are advisory labels, not encryption, redaction,
   or access control. Backups are plaintext copies unless you encrypt them.
 - **No built-in replication or backup.** Losing `log.db` loses the event history

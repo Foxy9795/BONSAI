@@ -33,8 +33,8 @@ use crate::query::guess_mime;
 use crate::Contract;
 
 use super::common::{
-    author, open, read_bytes, registry, short, store_root, write, CliError, EXIT_INTERNAL, EXIT_OK,
-    EXIT_REFUSED,
+    author, open, open_with_shared, read_bytes, registry, short, store_root, write, CliError,
+    EXIT_INTERNAL, EXIT_OK, EXIT_REFUSED,
 };
 use super::format::summarize_event;
 use super::resolve::{
@@ -238,10 +238,10 @@ fn auto_supersedes(
 
 // ---------------------------------------------------------------- store admin
 
-pub fn cmd_init(root: Option<&str>, trunk: Option<&str>) -> i32 {
+pub fn cmd_init(root: Option<&str>, trunk: Option<&str>, shared: bool) -> i32 {
     match store_root(root, trunk) {
         Ok(r) => {
-            let contract = open(&r);
+            let contract = open_with_shared(&r, shared);
             let n = contract.log().head().map(|h| h.seq).unwrap_or(0);
             println!("store ready: {} (events: {n})", r.display());
             EXIT_OK
@@ -269,7 +269,7 @@ pub fn cmd_put(root: Option<&str>, trunk: Option<&str>, file: &str) -> i32 {
     }
 }
 
-pub fn cmd_plant(trunk: Option<&str>, name: &str, path: Option<&str>) -> i32 {
+pub fn cmd_plant(trunk: Option<&str>, name: &str, path: Option<&str>, shared: bool) -> i32 {
     match (|| -> Result<_, CliError> {
         if trunk.is_some() {
             return Err(CliError("--trunk selects a store for a data command; plant/climb/chop take the Trunk name positionally".into()));
@@ -294,7 +294,7 @@ pub fn cmd_plant(trunk: Option<&str>, name: &str, path: Option<&str>) -> i32 {
                 .unwrap_or_else(|_| PathBuf::from(super::common::expanduser(p))),
             None => default_store_path(name),
         };
-        let contract = open(&path);
+        let contract = open_with_shared(&path, shared);
         registry.add(name.to_string(), path.clone());
         registry.set_current(name.to_string());
         registry.save().map_err(|e| CliError(e.to_string()))?;

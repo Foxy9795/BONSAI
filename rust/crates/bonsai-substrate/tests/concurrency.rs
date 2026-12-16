@@ -202,3 +202,155 @@ fn setgid_shared_store_keeps_group_permissions() {
         );
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn moved_private_store_adopts_setgid_parent_permissions() {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+
+    // A store planted away from a shared parent starts private.
+    let home = temp_store("moved-private-home");
+    let store = home.join("work");
+    let cas = Cas::local(store.join("cas"));
+    let mut log = Log::new(&store.join("log.db"), cas.clone());
+    let digest = cas.put(b"private blob");
+    assert!(matches!(
+        log.append(
+            &json!({"type": "artifact-arrived", "payload": {"sha256": digest, "size": b"private blob".len()}}),
+            "human",
+        ),
+        AppendResult::Accept(_)
+    ));
+    let before = std::fs::metadata(&store).expect("store metadata").mode() & 0o7777;
+    assert_eq!(
+        before & 0o2770,
+        0o700,
+        "expected private store, got {before:o}"
+    );
+    drop(log);
+
+    // Move it under a setgid shared parent; reopening must repair the whole
+    // tree (including already-written CAS blobs), not leave it private.
+    let parent = temp_store("moved-private-shared");
+    if let Err(e) = std::fs::set_permissions(&parent, std::fs::Permissions::from_mode(0o2770)) {
+        if e.kind() == std::io::ErrorKind::PermissionDenied {
+            return;
+        }
+        panic!("set setgid on parent: {e}");
+    }
+    let moved = parent.join("work");
+    std::fs::rename(&store, &moved).expect("move store under setgid parent");
+    let reopened = Log::new(&moved.join("log.db"), Cas::local(moved.join("cas")));
+    assert!(reopened.verify(), "hash chain must remain valid after move");
+
+    for dir in [
+        &moved,
+        &moved.join("cas"),
+        &moved.join("cas").join(&digest[..2]),
+    ] {
+        let mode = std::fs::metadata(dir).expect("dir metadata").mode() & 0o7777;
+        assert_eq!(
+            mode & 0o2770,
+            0o2770,
+            "expected setgid + group rwx on {}, got {mode:o}",
+            dir.display()
+        );
+    }
+    let blob = moved.join("cas").join(&digest[..2]).join(&digest[2..]);
+    for file in [
+        &moved.join("log.db"),
+        &moved.join("log.db.head"),
+        &moved.join("log.db.lock"),
+        &blob,
+    ] {
+        let mode = std::fs::metadata(file).expect("file metadata").mode() & 0o777;
+        assert_eq!(
+            mode & 0o660,
+            0o660,
+            "expected group rw on {}, got {mode:o}",
+            file.display()
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn forced_shared_store_keeps_group_permissions_without_setgid_parent() {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+
+    let parent = temp_store("forced-shared");
+    std::fs::set_permissions(&parent, std::fs::Permissions::from_mode(0o755))
+        .expect("clear setgid on parent");
+    let probe = parent.join("permission-probe");
+    std::fs::create_dir(&probe).expect("create probe dir");
+    if let Err(e) = std::fs::set_permissions(&probe, std::fs::Permissions::from_mode(0o2770)) {
+        let _ = std::fs::remove_dir_all(&probe);
+        if e.kind() == std::io::ErrorKind::PermissionDenied {
+            return;
+        }
+        panic!("probe setgid: {e}");
+    }
+    let _ = std::fs::remove_dir_all(&probe);
+
+    let store = parent.join("work");
+    let cas = Cas::local(store.join("cas"));
+    let mut log = Log::with_mode(
+        store.join("log.db"),
+        cas.clone(),
+        bonsai_substrate::log::SharedMode::Shared,
+    );
+    let digest = cas.put(b"shared blob");
+    assert!(matches!(
+        log.append(
+            &json!({"type": "artifact-arrived", "payload": {"sha256": digest, "size": b"shared blob".len()}}),
+            "human",
+        ),
+        AppendResult::Accept(_)
+    ));
+
+    for dir in [
+        &store,
+        &store.join("cas"),
+        &store.join("cas").join(&digest[..2]),
+    ] {
+        let mode = std::fs::metadata(dir).expect("dir metadata").mode() & 0o7777;
+        assert_eq!(
+            mode & 0o2770,
+            0o2770,
+            "expected setgid + group rwx on {}, got {mode:o}",
+            dir.display()
+        );
+    }
+    let blob = store.join("cas").join(&digest[..2]).join(&digest[2..]);
+    for file in [
+        &store.join("log.db"),
+        &store.join("log.db.head"),
+        &store.join("log.db.lock"),
+        &blob,
+    ] {
+        let mode = std::fs::metadata(file).expect("file metadata").mode() & 0o777;
+        assert_eq!(
+            mode & 0o660,
+            0o660,
+            "expected group rw on {}, got {mode:o}",
+            file.display()
+        );
+    }
+
+    // The setgid bit on the store dir persists shared mode on plain reopens.
+    let mut reopened = Log::new(store.join("log.db"), cas.clone());
+    let second = cas.put(b"another shared blob");
+    assert!(matches!(
+        reopened.append(
+            &json!({"type": "artifact-arrived", "payload": {"sha256": second, "size": b"another shared blob".len()}}),
+            "human",
+        ),
+        AppendResult::Accept(_)
+    ));
+    let second_blob = store.join("cas").join(&second[..2]).join(&second[2..]);
+    let mode = std::fs::metadata(&second_blob)
+        .expect("blob metadata")
+        .mode()
+        & 0o777;
+    assert_eq!(mode & 0o660, 0o660, "reopened store must stay shared");
+}

@@ -102,6 +102,18 @@ pub enum AppendResult {
 
 type Ledger = HashMap<String, HashSet<String>>;
 
+/// How a writable store chooses its shared (setgid) permission mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SharedMode {
+    /// Derive shared mode from setgid bits: the store directory itself (kept
+    /// setgid after a `--shared` plant) or its parent directory (a shared
+    /// parent that a private store was moved under).
+    Auto,
+    /// Force shared modes (`02770` dirs / `0660` files), independent of the
+    /// parent directory.
+    Shared,
+}
+
 pub struct Log {
     cas: Cas,
     anchor_path: PathBuf,
@@ -370,18 +382,52 @@ impl Drop for WriteLock {
 
 impl Log {
     pub fn new(path: impl AsRef<Path>, cas: Cas) -> Log {
+        Log::with_mode(path, cas, SharedMode::Auto)
+    }
+
+    /// Open a store with an explicit shared-mode choice (`Auto` derives it from
+    /// setgid bits; `Shared` forces shared modes for stores whose parent is not
+    /// setgid). When a private store is opened under a setgid parent, the
+    /// mismatch is repaired (including existing CAS blobs) and warned about
+    /// rather than silently staying private.
+    pub fn with_mode(path: impl AsRef<Path>, cas: Cas, shared_mode: SharedMode) -> Log {
         let path = path.as_ref().to_path_buf();
         let anchor_path = PathBuf::from(format!("{}.head", path.display()));
-        let mut shared = false;
-        if let Some(parent) = path.parent() {
-            let _ = std::fs::create_dir_all(parent);
+        let forced_shared = matches!(shared_mode, SharedMode::Shared);
+        let mut shared = forced_shared;
+        if let Some(store_dir) = path.parent() {
+            let existed = store_dir.exists();
+            let _ = std::fs::create_dir_all(store_dir);
             #[cfg(unix)]
             {
-                shared = std::fs::metadata(parent)
+                let own_setgid = std::fs::metadata(store_dir)
                     .map(|m| m.mode() & 0o2000 != 0)
                     .unwrap_or(false);
+                let parent_setgid = store_dir
+                    .parent()
+                    .and_then(|p| std::fs::metadata(p).ok())
+                    .map(|m| m.mode() & 0o2000 != 0)
+                    .unwrap_or(false);
+                shared = forced_shared || own_setgid || parent_setgid;
+                if parent_setgid && !own_setgid && existed && !forced_shared {
+                    let parent = store_dir
+                        .parent()
+                        .map(|p| p.display().to_string())
+                        .unwrap_or_default();
+                    eprintln!(
+                        "warning: store {} is under setgid parent {} but has private \
+                         permissions; switching to shared modes (directories 02770, \
+                         files 0660)",
+                        store_dir.display(),
+                        parent
+                    );
+                }
+                if shared && (forced_shared || !own_setgid) {
+                    cas.ensure_shared_permissions();
+                }
                 let dir_mode = if shared { 0o2770 } else { 0o700 };
-                let _ = std::fs::set_permissions(parent, std::fs::Permissions::from_mode(dir_mode));
+                let _ =
+                    std::fs::set_permissions(store_dir, std::fs::Permissions::from_mode(dir_mode));
             }
         }
         let file_mode = if shared { 0o660 } else { 0o600 };
@@ -403,7 +449,12 @@ impl Log {
             .open(&lock_path)
             .expect("open store lock file");
         #[cfg(unix)]
-        let _ = std::fs::set_permissions(&lock_path, std::fs::Permissions::from_mode(file_mode));
+        {
+            let _ =
+                std::fs::set_permissions(&lock_path, std::fs::Permissions::from_mode(file_mode));
+            let _ =
+                std::fs::set_permissions(&anchor_path, std::fs::Permissions::from_mode(file_mode));
+        }
         Log::from_conn(cas, anchor_path, conn, Some(Arc::new(lock_file)), shared)
     }
 
