@@ -94,8 +94,17 @@ The Rust workspace in `rust/` follows a strict one-way dependency stack (`substr
 | `docs/agent-guide.md` | Agent-facing CLI rules and recipes |
 | `docs/data-safety.md` | Backups, verification, failure modes, and recovery |
 | `SECURITY.md` | Private vulnerability reporting and security model |
+| `docs/releasing.md` | Release model and release checklist |
+| `CHANGELOG.md` | Release history (Keep a Changelog format) |
 | `opencode/` | Optional OpenCode TUI plugin for reviewing the approval queue |
 | `contrib/systemd/` | Example systemd units for `bonsai-refresh` and `bonsai-watch` |
+
+## Releases
+
+Releases follow Semantic Versioning 0.x and are tagged `vMAJOR.MINOR.PATCH`;
+until 1.0, minor releases may contain breaking changes. See
+[CHANGELOG.md](CHANGELOG.md) for what changed and
+[docs/releasing.md](docs/releasing.md) for the release process.
 
 ## Development
 

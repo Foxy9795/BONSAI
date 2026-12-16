@@ -39,7 +39,7 @@
         cargoArtifacts = craneLib.buildDepsOnly {
           inherit src;
           pname = "bonsai";
-          version = "0.0.0";
+          version = "0.1.0";
         };
 
         # One derivation per binary. `-p <pname>` builds just that crate; the
@@ -48,7 +48,7 @@
           pname:
           craneLib.buildPackage {
             inherit src cargoArtifacts pname;
-            version = "0.0.0"; # matches [workspace.package] in rust/Cargo.toml
+            version = "0.1.0"; # matches [workspace.package] in rust/Cargo.toml
             cargoExtraArgs = "--locked -p ${pname}";
             doCheck = false; # tests run once, over the whole workspace, in checks
           };
@@ -67,12 +67,12 @@
           bonsai-test = craneLib.cargoTest {
             inherit src cargoArtifacts;
             pname = "bonsai";
-            version = "0.0.0";
+            version = "0.1.0";
           };
           bonsai-clippy = craneLib.cargoClippy {
             inherit src cargoArtifacts;
             pname = "bonsai";
-            version = "0.0.0";
+            version = "0.1.0";
             # Same gate as the repo's own `cargo clippy --all-targets`: a new
             # finding fails the check.
             cargoClippyExtraArgs = "--all-targets -- -D warnings";

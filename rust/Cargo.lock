@@ -96,7 +96,7 @@ dependencies = [
 
 [[package]]
 name = "bonsai"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "bonsai-projection",
  "bonsai-retrieval",
@@ -108,7 +108,7 @@ dependencies = [
 
 [[package]]
 name = "bonsai-mcp"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "bonsai",
  "rmcp",
@@ -119,7 +119,7 @@ dependencies = [
 
 [[package]]
 name = "bonsai-projection"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "bonsai-substrate",
  "serde_json",
@@ -127,7 +127,7 @@ dependencies = [
 
 [[package]]
 name = "bonsai-retrieval"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "bonsai-projection",
  "bonsai-substrate",
@@ -136,7 +136,7 @@ dependencies = [
 
 [[package]]
 name = "bonsai-substrate"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "fs2",
  "rusqlite",
@@ -147,7 +147,7 @@ dependencies = [
 
 [[package]]
 name = "bonsai-viewer"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "bonsai",
  "serde_json",
@@ -155,7 +155,7 @@ dependencies = [
 
 [[package]]
 name = "bonsai-watch"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "bonsai",
  "fs2",
