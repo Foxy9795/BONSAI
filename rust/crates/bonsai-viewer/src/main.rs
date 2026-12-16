@@ -381,6 +381,12 @@ fn handle(mut stream: TcpStream, state: &State) {
             "application/javascript; charset=utf-8",
             assets::APP_JS.as_bytes(),
         ),
+        "/dagre.min.js" => respond(
+            &mut stream,
+            "200 OK",
+            "application/javascript; charset=utf-8",
+            assets::DAGRE_JS.as_bytes(),
+        ),
         "/app.css" => respond(
             &mut stream,
             "200 OK",
@@ -750,6 +756,17 @@ fn extract_purpose(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn index_loads_the_layout_library_before_the_app() {
+        let html = assets::INDEX_HTML;
+        let dagre = html
+            .find("/dagre.min.js")
+            .expect("index references the vendored dagre bundle");
+        let app = html.find("/app.js").expect("index references app.js");
+        assert!(dagre < app, "dagre must define window.dagre before app.js");
+        assert!(assets::DAGRE_JS.contains("dagre"));
+    }
 
     #[test]
     fn target_splits_and_decodes() {

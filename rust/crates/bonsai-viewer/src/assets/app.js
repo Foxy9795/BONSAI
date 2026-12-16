@@ -1,9 +1,11 @@
-/* bonsai-viewer — a dependency-free explorer over the bonsai knowledge graph.
+/* bonsai-viewer — a self-contained explorer over the bonsai knowledge graph.
  *
  * Flow: Trunk landing -> a topic-DAG graph of one Trunk -> click a topic to
  * fan out its members (a "local graph") -> click a member to read it. The
- * topic DAG is laid out as a layered tree; the local view is a radial fan.
- * Pan/zoom/drag and Obsidian-style hover focus come free with plain SVG.
+ * topic DAG uses a Sugiyama-style layered layout (ranks from the roots via the
+ * vendored dagre bundle, top-down, crossing reduction, a merged topic placed
+ * once); the local view is a radial fan. Rendering is plain SVG, so
+ * pan/zoom/drag and Obsidian-style hover focus stay ours.
  *
  * JSON API:
  *   GET /api/trunks   -> { trunks: [{name, seq, policy, counts, purpose, current}] }
@@ -11,6 +13,8 @@
  *   GET /api/graph?trunk=…&focus=topic:X&hops=1               -> local fan
  *   GET /api/content?trunk=…&digest=…                         -> raw note text
  */
+
+/* global dagre */
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -273,7 +277,7 @@ async function loadGraph(scope, focus) {
     }
     state.policy = data.policy;
     const graph = data.graph || {};
-    state.nodes = graph.nodes || [];
+    state.nodes = dedupeById(graph.nodes || []);
     state.edges = graph.edges || [];
     state.nodeById = {};
     for (const node of state.nodes) state.nodeById[node.id] = node;
@@ -301,43 +305,129 @@ async function loadGraph(scope, focus) {
 
 /* ------------------------------------------------------------- layout */
 
+/// Collapse duplicate node records to one per id (the graph contract already
+/// dedupes, but the renderer must never draw the same topic twice).
+function dedupeById(nodes) {
+  const seen = new Set();
+  const out = [];
+  for (const node of nodes) {
+    if (seen.has(node.id)) continue;
+    seen.add(node.id);
+    out.push(node);
+  }
+  return out;
+}
+
+function labelCountsOf(nodes) {
+  const counts = {};
+  for (const node of nodes) {
+    const label = node.label || node.id;
+    counts[label] = (counts[label] || 0) + 1;
+  }
+  return counts;
+}
+
+function nodeText(node, labelCounts) {
+  return truncate(displayLabel(node, labelCounts), 34);
+}
+
+/// The layout box for a node: the circle plus the label drawn to its right.
+function nodeBox(node, labelCounts) {
+  const r = radius(node);
+  const textWidth = Math.ceil(nodeText(node, labelCounts).length * 6.4) + 5;
+  return {
+    radius: r,
+    width: r * 2 + textWidth + 14,
+    height: Math.max(r * 2, 18),
+  };
+}
+
+/// Sugiyama-style top-down layout: rank by longest path from the roots, order
+/// children to reduce crossings, and assign x/y by barycenter sweeps. dagre does
+/// ordering and coordinate assignment; the ranks are computed here and handed
+/// over as edge `minlen` (dagre's own longest-path ranker pushes nodes toward
+/// sinks, which is not the same assignment). Only subtopic edges drive the
+/// hierarchy; see-also stays decorative. A topic with several parents is one
+/// graph node, so it is placed once.
 function layeredLayout(nodes, edges) {
-  const idSet = new Set(nodes.map((n) => n.id));
+  const pos = {};
+  if (!nodes.length) return pos;
+  const labelCounts = labelCountsOf(nodes);
+  const boxes = {};
+  const ids = new Set();
+  for (const node of nodes) {
+    if (ids.has(node.id)) continue;
+    ids.add(node.id);
+    boxes[node.id] = nodeBox(node, labelCounts);
+  }
+
+  // The deduped subtopic DAG that drives ranks and edges.
+  const dagEdges = [];
+  const seenEdges = new Set();
+  for (const edge of edges) {
+    if (edge.kind !== 'subtopic') continue;
+    if (!ids.has(edge.source) || !ids.has(edge.target)) continue;
+    if (edge.source === edge.target) continue;
+    const key = edge.source + '\u0000' + edge.target;
+    if (seenEdges.has(key)) continue;
+    seenEdges.add(key);
+    dagEdges.push([edge.source, edge.target]);
+  }
+
+  // Longest path from the roots: rank(child) = max(rank(parent) + 1), roots 0.
   const children = {};
-  const parents = {};
-  nodes.forEach((n) => { children[n.id] = []; parents[n.id] = 0; });
-  for (const e of edges) {
-    if (e.kind === 'subtopic' && idSet.has(e.source) && idSet.has(e.target)) {
-      children[e.source].push(e.target);
-      parents[e.target]++;
+  const indegree = {};
+  for (const id of ids) {
+    children[id] = [];
+    indegree[id] = 0;
+  }
+  for (const [source, target] of dagEdges) {
+    children[source].push(target);
+    indegree[target]++;
+  }
+  const rank = {};
+  for (const id of ids) rank[id] = 0;
+  const queue = [...ids].filter((id) => indegree[id] === 0);
+  for (let head = 0; head < queue.length; head++) {
+    const id = queue[head];
+    for (const child of children[id]) {
+      rank[child] = Math.max(rank[child], rank[id] + 1);
+      if (--indegree[child] === 0) queue.push(child);
     }
   }
 
-  const depth = {};
-  const visit = (id, seen) => {
-    if (depth[id] !== undefined) return depth[id];
-    if (seen.has(id)) return 0; // DAG cycle guard
-    seen.add(id);
-    let d = 0;
-    for (const c of children[id]) d = Math.max(d, visit(c, seen) + 1);
-    seen.delete(id);
-    depth[id] = d;
-    return d;
-  };
-  nodes.forEach((n) => visit(n.id, new Set()));
+  const g = new dagre.graphlib.Graph({ multigraph: false, compound: false });
+  g.setGraph({
+    rankdir: 'TB',
+    ranker: 'network-simplex',
+    nodesep: 40,
+    ranksep: 64,
+    marginx: 24,
+    marginy: 24,
+  });
+  g.setDefaultEdgeLabel(() => ({}));
+  for (const id of ids) {
+    g.setNode(id, { width: boxes[id].width, height: boxes[id].height });
+  }
+  for (const [source, target] of dagEdges) {
+    // Pin dagre to the computed ranks: with these minimum lengths every edge is
+    // tight only at the longest-path assignment, so the layout cannot drift.
+    g.setEdge(source, target, { minlen: Math.max(1, rank[target] - rank[source]) });
+  }
 
-  const byDepth = {};
-  nodes.forEach((n) => { (byDepth[depth[n.id]] ||= []).push(n.id); });
-  const levels = Object.keys(byDepth).map(Number).sort((a, b) => a - b);
-
-  const pos = {};
-  const W = 240, H = 300;
-  for (const level of levels) {
-    const ids = byDepth[level].sort((a, b) =>
-      (memberTotal(state.nodeById[b]) - memberTotal(state.nodeById[a])) ||
-      nodeLabel(a).localeCompare(nodeLabel(b)));
-    const y0 = -((ids.length - 1) * H) / 2;
-    ids.forEach((id, i) => { pos[id] = { x: level * W, y: y0 + i * H }; });
+  dagre.layout(g);
+  for (const id of ids) {
+    const p = g.node(id);
+    const box = boxes[id];
+    if (!p) continue;
+    // dagre centres the whole box; the rendered circle sits at its left edge
+    // with the label to the right, so store the circle centre in `pos`.
+    pos[id] = {
+      x: p.x - p.width / 2 + box.radius,
+      y: p.y,
+      width: box.width,
+      height: box.height,
+    };
   }
   return pos;
 }
@@ -400,11 +490,7 @@ function render() {
   }
 
   // Disambiguate labels only when they collide in this view.
-  const labelCounts = {};
-  for (const n of state.nodes) {
-    const l = n.label || n.id;
-    labelCounts[l] = (labelCounts[l] || 0) + 1;
-  }
+  const labelCounts = labelCountsOf(state.nodes);
 
   for (const node of state.nodes) {
     const p = state.pos[node.id];
@@ -419,7 +505,7 @@ function render() {
     g.appendChild(title);
     g.appendChild(el('circle', { r: radius(node), fill: nodeColor(node) }));
     const text = el('text', { x: radius(node) + 5, y: 1 });
-    text.textContent = truncate(displayLabel(node, labelCounts), 34);
+    text.textContent = nodeText(node, labelCounts);
     g.appendChild(text);
     g.addEventListener('pointerenter', () => setHover(node.id));
     g.addEventListener('pointerleave', () => setHover(null));
@@ -791,8 +877,13 @@ function fitView() {
   for (const node of state.nodes) {
     const p = state.pos[node.id];
     if (!p) continue;
-    minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
-    minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+    const r = radius(node);
+    const left = p.width ? p.x - r : p.x;
+    const right = p.width ? p.x - r + p.width : p.x;
+    const top = p.height ? p.y - p.height / 2 : p.y;
+    const bottom = p.height ? p.y + p.height / 2 : p.y;
+    minX = Math.min(minX, left); maxX = Math.max(maxX, right);
+    minY = Math.min(minY, top); maxY = Math.max(maxY, bottom);
   }
   const pad = 70;
   minX -= pad; minY -= pad; maxX += pad; maxY += pad;
