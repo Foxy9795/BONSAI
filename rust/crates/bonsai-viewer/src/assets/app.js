@@ -77,6 +77,7 @@ const landingEl = document.getElementById('landing');
 const graphViewEl = document.getElementById('graphview');
 const trunkListEl = document.getElementById('trunk-list');
 const backBtn = document.getElementById('back');
+const fitBtn = document.getElementById('fit');
 const crumbsEl = document.getElementById('crumbs');
 const searchInput = document.getElementById('search');
 const statsEl = document.getElementById('stats');
@@ -152,6 +153,15 @@ function init() {
   buildDefs();
   wireCanvas();
   backBtn.addEventListener('click', goBack);
+  fitBtn.addEventListener('click', fitView);
+  document.addEventListener('keydown', (ev) => {
+    if ((ev.key !== 'f' && ev.key !== 'F') || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    const tag = ((ev.target && ev.target.tagName) || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    if (state.view === 'landing') return;
+    ev.preventDefault();
+    fitView();
+  });
   searchInput.addEventListener('input', () => {
     state.query = searchInput.value.trim().toLowerCase();
     applyFilter();
@@ -615,8 +625,8 @@ function updateStats(scope) {
 
 function updateHint(scope) {
   hintEl.textContent = scope === 'topics'
-    ? 'Click a topic to see what is filed under it.'
-    : 'Click a node to read it. Drag to pan, scroll to zoom.';
+    ? 'Click a topic to expand it. Drag to pan, scroll to zoom, F to fit.'
+    : 'Click a node to read it. Drag to pan, scroll to zoom, F to fit.';
 }
 
 function backTo(view) {
@@ -884,6 +894,9 @@ function fitView() {
     const bottom = p.height ? p.y + p.height / 2 : p.y;
     minX = Math.min(minX, left); maxX = Math.max(maxX, right);
     minY = Math.min(minY, top); maxY = Math.max(maxY, bottom);
+  }
+  if (!Number.isFinite(minX) || !Number.isFinite(minY)) {
+    state.k = 1; state.tx = 0; state.ty = 0; applyTransform(); return;
   }
   const pad = 70;
   minX -= pad; minY -= pad; maxX += pad; maxY += pad;

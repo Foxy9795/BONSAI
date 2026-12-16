@@ -799,6 +799,15 @@ mod tests {
     }
 
     #[test]
+    fn viewer_shell_opens_fitted_topic_dag_with_fit_control() {
+        assert!(assets::INDEX_HTML.contains("id=\"fit\""));
+        assert!(assets::APP_JS.contains("getElementById('fit')"));
+        assert!(assets::APP_JS.contains("fitBtn.addEventListener('click', fitView)"));
+        assert!(assets::APP_JS.contains("loadGraph('topics', null)"));
+        assert!(assets::APP_JS.contains("function fitView()"));
+    }
+
+    #[test]
     fn graph_params_defaults_and_validation() {
         let empty = HashMap::new();
         let p = graph_params(&empty, None).unwrap();

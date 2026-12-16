@@ -114,16 +114,18 @@ body { overflow: hidden; }
   flex: 0 0 auto;
 }
 
-#back {
+#back, #fit {
   background: var(--bg-sunken);
   color: var(--text);
   border: 1px solid var(--line);
   border-radius: 6px;
-  width: 30px; height: 30px;
-  font-size: 16px;
+  height: 30px;
+  font-size: 13px;
   cursor: pointer;
 }
-#back:hover { border-color: var(--accent); }
+#back { width: 30px; font-size: 16px; }
+#fit { padding: 0 11px; }
+#back:hover, #fit:hover { border-color: var(--accent); }
 
 #crumbs {
   display: flex;
