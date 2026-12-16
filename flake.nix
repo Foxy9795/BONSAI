@@ -51,15 +51,31 @@
             version = "0.1.0"; # matches [workspace.package] in rust/Cargo.toml
             cargoExtraArgs = "--locked -p ${pname}";
             doCheck = false; # tests run once, over the whole workspace, in checks
+            meta.mainProgram = pname;
           };
+
+        bonsai = mkBin "bonsai";
+        bonsai-mcp = mkBin "bonsai-mcp";
+        bonsai-watch = mkBin "bonsai-watch";
+        bonsai-viewer = mkBin "bonsai-viewer";
       in
       {
         packages = {
-          default = mkBin "bonsai";
-          bonsai = mkBin "bonsai";
-          bonsai-mcp = mkBin "bonsai-mcp";
-          bonsai-watch = mkBin "bonsai-watch";
-          bonsai-viewer = mkBin "bonsai-viewer";
+          # One installable with every binary, so a single
+          # `nix profile install github:ineptalchemist/BONSAI` is enough to go
+          # from nothing to a running viewer. `nix run` still executes the CLI
+          # via meta.mainProgram = "bonsai".
+          default = pkgs.symlinkJoin {
+            name = "bonsai-0.0.0";
+            paths = [
+              bonsai
+              bonsai-mcp
+              bonsai-watch
+              bonsai-viewer
+            ];
+            meta.mainProgram = "bonsai";
+          };
+          inherit bonsai bonsai-mcp bonsai-watch bonsai-viewer;
         };
 
         # The real gate: the whole workspace, incl. the conformance vectors.

@@ -17,6 +17,19 @@ The implementation is **Rust** (`rust/`). The original Python reference is archi
 - **Topics:** Memory is organized as a topic DAG (`subtopic`, `see-also`), not folders. Items are filed into topics via `link`.
 - **No models on the read path:** `fold`, `search`, `recall` (BM25F), and `check` are deterministic and offline.
 
+## Install
+
+One command, with Nix installed:
+
+```sh
+nix profile add github:ineptalchemist/BONSAI
+```
+
+This installs `bonsai`, `bonsai-viewer`, `bonsai-watch`, and `bonsai-mcp`. See
+[`docs/install.md`](docs/install.md) for the clean-machine walkthrough: run the
+CLI, create a Trunk, and start the viewer. You can also run it without
+installing: `nix run github:ineptalchemist/BONSAI -- --help`.
+
 ## Quickstart
 
 Writes require an explicit `--author human|agent|root` before the subcommand (there is no default). See `docs/agent-guide.md` for the agent workflow and rejection codes, or run `bonsai --help`.
