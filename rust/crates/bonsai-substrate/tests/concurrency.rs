@@ -17,7 +17,10 @@ use serde_json::json;
 
 fn temp_store(name: &str) -> PathBuf {
     let mut p = std::env::temp_dir();
-    p.push(format!("bonsai-rs-concurrency-{}-{name}", std::process::id()));
+    p.push(format!(
+        "bonsai-rs-concurrency-{}-{name}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&p);
     std::fs::create_dir_all(&p).expect("create temp store");
     p
@@ -63,8 +66,8 @@ fn concurrent_writers_keep_one_intact_chain() {
     }
 
     // A fresh read-only handle must see one contiguous, verifiable chain.
-    let reader = Log::open_readonly(&db, Cas::local(work.join("cas")))
-        .expect("open store read-only");
+    let reader =
+        Log::open_readonly(&db, Cas::local(work.join("cas"))).expect("open store read-only");
     assert_eq!(
         reader.events().len(),
         WRITERS * PER_WRITER,
@@ -124,12 +127,21 @@ fn concurrent_approvals_of_same_proposal_only_accept_once() {
 
     let accepted: usize = handles
         .into_iter()
-        .map(|h| if h.join().expect("approver thread panicked") { 1 } else { 0 })
+        .map(|h| {
+            if h.join().expect("approver thread panicked") {
+                1
+            } else {
+                0
+            }
+        })
         .sum();
-    assert_eq!(accepted, 1, "exactly one concurrent approver may win the gate");
+    assert_eq!(
+        accepted, 1,
+        "exactly one concurrent approver may win the gate"
+    );
 
-    let reader = Log::open_readonly(&db, Cas::local(work.join("cas")))
-        .expect("open store read-only");
+    let reader =
+        Log::open_readonly(&db, Cas::local(work.join("cas"))).expect("open store read-only");
     assert!(reader.verify(), "hash chain must remain valid");
 }
 
@@ -160,14 +172,33 @@ fn setgid_shared_store_keeps_group_permissions() {
     );
     assert!(matches!(result, AppendResult::Accept(_)));
 
-    for dir in [&store, &store.join("cas"), &store.join("cas").join(&digest[..2])] {
+    for dir in [
+        &store,
+        &store.join("cas"),
+        &store.join("cas").join(&digest[..2]),
+    ] {
         let mode = std::fs::metadata(dir).expect("dir metadata").mode() & 0o7777;
-        assert_eq!(mode & 0o2770, 0o2770, "expected setgid + group rwx on {}, got {mode:o}", dir.display());
+        assert_eq!(
+            mode & 0o2770,
+            0o2770,
+            "expected setgid + group rwx on {}, got {mode:o}",
+            dir.display()
+        );
     }
 
     let blob = store.join("cas").join(&digest[..2]).join(&digest[2..]);
-    for file in [&db, &store.join("log.db.head"), &store.join("log.db.lock"), &blob] {
+    for file in [
+        &db,
+        &store.join("log.db.head"),
+        &store.join("log.db.lock"),
+        &blob,
+    ] {
         let mode = std::fs::metadata(file).expect("file metadata").mode() & 0o777;
-        assert_eq!(mode & 0o660, 0o660, "expected group rw on {}, got {mode:o}", file.display());
+        assert_eq!(
+            mode & 0o660,
+            0o660,
+            "expected group rw on {}, got {mode:o}",
+            file.display()
+        );
     }
 }

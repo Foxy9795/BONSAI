@@ -136,10 +136,18 @@ fn initialize_advertises_instructions_and_identity() {
     let instructions = result["instructions"]
         .as_str()
         .expect("initialize carries instructions");
-    assert!(instructions.contains("orient"), "instructions should point at orient: {instructions}");
-    assert!(instructions.contains("trunk"), "instructions should mention trunk: {instructions}");
+    assert!(
+        instructions.contains("orient"),
+        "instructions should point at orient: {instructions}"
+    );
+    assert!(
+        instructions.contains("trunk"),
+        "instructions should mention trunk: {instructions}"
+    );
     assert_eq!(
-        result["serverInfo"]["name"].as_str().expect("serverInfo.name"),
+        result["serverInfo"]["name"]
+            .as_str()
+            .expect("serverInfo.name"),
         "bonsai-mcp"
     );
     c.notify("notifications/initialized");
@@ -158,9 +166,29 @@ fn tools_list_and_write_read_roundtrip() {
     let names: Vec<&str> = tools.iter().filter_map(|t| t["name"].as_str()).collect();
     assert_eq!(tools.len(), 23, "tools: {names:?}");
     for want in [
-        "arrive", "believe", "fact", "file", "cite", "edge", "withdraw", "search", "recall",
-        "fold", "show", "view", "queue", "topic", "schema", "check", "orient", "recent_activity",
-        "links", "history", "verify", "preflight", "stale_evidence",
+        "arrive",
+        "believe",
+        "fact",
+        "file",
+        "cite",
+        "edge",
+        "withdraw",
+        "search",
+        "recall",
+        "fold",
+        "show",
+        "view",
+        "queue",
+        "topic",
+        "schema",
+        "check",
+        "orient",
+        "recent_activity",
+        "links",
+        "history",
+        "verify",
+        "preflight",
+        "stale_evidence",
     ] {
         assert!(names.contains(&want), "missing tool {want}");
     }
@@ -413,7 +441,10 @@ fn fact_kinds_are_bounded_to_value_choice_name() {
 
     // The three CLI-surfaced kinds still land.
     assert_eq!(
-        c.call("fact", json!({ "kind": "name", "claim": "k.name", "value": "x" }))["result"]["accepted"],
+        c.call(
+            "fact",
+            json!({ "kind": "name", "claim": "k.name", "value": "x" })
+        )["result"]["accepted"],
         true
     );
 }
@@ -498,15 +529,23 @@ fn preflight_matches_the_write_verdict() {
     c.init();
 
     // An accepted write reports accepted:true and appends nothing.
-    let ok = c.call("preflight", json!({ "tool": "topic", "args": { "id": "pt" } }));
+    let ok = c.call(
+        "preflight",
+        json!({ "tool": "topic", "args": { "id": "pt" } }),
+    );
     assert_eq!(ok["ok"], true, "preflight: {ok}");
     assert_eq!(ok["result"]["accepted"], true);
     assert_eq!(ok["result"]["would_append"], "topic-create");
-    let topics = c.call("fold", json!({}))["result"]["counts"]["topics"].as_u64().unwrap();
+    let topics = c.call("fold", json!({}))["result"]["counts"]["topics"]
+        .as_u64()
+        .unwrap();
     assert_eq!(topics, 0, "preflight must not append");
 
     // Input guards fire before the gate, exactly as the tools do.
-    let empty = c.call("preflight", json!({ "tool": "believe", "args": { "text": "" } }));
+    let empty = c.call(
+        "preflight",
+        json!({ "tool": "believe", "args": { "text": "" } }),
+    );
     assert_eq!(empty["ok"], false);
     assert!(empty["error"].as_str().unwrap().contains("non-empty"));
 
@@ -515,12 +554,18 @@ fn preflight_matches_the_write_verdict() {
         json!({ "tool": "fact", "args": { "kind": "track", "claim": "k", "value": "v" } }),
     );
     assert_eq!(bad["ok"], false);
-    assert!(bad["error"].as_str().unwrap().contains("kind must be one of"));
+    assert!(bad["error"]
+        .as_str()
+        .unwrap()
+        .contains("kind must be one of"));
 
     // Unknown tools are rejected with the list of write verbs.
     let unknown = c.call("preflight", json!({ "tool": "approve", "args": {} }));
     assert_eq!(unknown["ok"], false);
-    assert!(unknown["error"].as_str().unwrap().contains("unknown write tool"));
+    assert!(unknown["error"]
+        .as_str()
+        .unwrap()
+        .contains("unknown write tool"));
 
     // A gate refusal is reported with the exact reason a real write returns.
     let args = json!({ "kind": "value", "claim": "k.v", "value": "v" });
@@ -548,7 +593,9 @@ fn preflight_lints_representation() {
     assert_eq!(b["result"]["accepted"], true, "{b}");
     let hints = b["result"]["hints"].as_array().unwrap();
     assert!(
-        hints.iter().any(|h| h.as_str().unwrap().contains("key=value")),
+        hints
+            .iter()
+            .any(|h| h.as_str().unwrap().contains("key=value")),
         "hints: {hints:?}"
     );
 
@@ -569,7 +616,9 @@ fn preflight_lints_representation() {
     );
     let fhints = f["result"]["hints"].as_array().unwrap();
     assert!(
-        fhints.iter().any(|h| h.as_str().unwrap().contains("domain.aspect")),
+        fhints
+            .iter()
+            .any(|h| h.as_str().unwrap().contains("domain.aspect")),
         "hints: {fhints:?}"
     );
 
@@ -606,7 +655,10 @@ fn preflight_lints_representation() {
         "Note: opencode.version = 2.4.3 was measured",
         "presence_penalty hurts tool calling",
     ] {
-        let p = c.call("preflight", json!({ "tool": "believe", "args": { "text": text } }));
+        let p = c.call(
+            "preflight",
+            json!({ "tool": "believe", "args": { "text": text } }),
+        );
         assert_eq!(
             p["result"]["hints"].as_array().unwrap().len(),
             0,
@@ -627,12 +679,12 @@ fn preflight_lints_representation() {
 
     // Hints survive an unpreparable request (missing required argument), which
     // keeps the tools' error shape.
-    let broken = c.call("preflight", json!({ "tool": "fact", "args": { "kind": "value" } }));
-    assert_eq!(broken["ok"], false, "{broken}");
-    assert!(
-        !broken["hints"].as_array().unwrap().is_empty(),
-        "{broken}"
+    let broken = c.call(
+        "preflight",
+        json!({ "tool": "fact", "args": { "kind": "value" } }),
     );
+    assert_eq!(broken["ok"], false, "{broken}");
+    assert!(!broken["hints"].as_array().unwrap().is_empty(), "{broken}");
 }
 
 #[test]
@@ -641,23 +693,41 @@ fn recent_activity_bonsai_type_vocabulary() {
     let mut c = Client::new(&cfg, "human");
     c.init();
 
-    let art = c.call("arrive", json!({ "content": "a doc", "kind": "note", "source_uri": "d/a.md" }));
+    let art = c.call(
+        "arrive",
+        json!({ "content": "a doc", "kind": "note", "source_uri": "d/a.md" }),
+    );
     let adig = art["result"]["digest"].as_str().unwrap().to_string();
     c.call("topic", json!({ "id": "t" }));
     let bel = c.call("believe", json!({ "text": "a claim" }));
     let bdig = bel["result"]["digest"].as_str().unwrap().to_string();
-    c.call("fact", json!({ "kind": "choice", "claim": "t.choice", "value": "x", "reason": "r" }));
+    c.call(
+        "fact",
+        json!({ "kind": "choice", "claim": "t.choice", "value": "x", "reason": "r" }),
+    );
 
     // A bonsai-native type filter returns only that type.
-    let ra = c.call("recent_activity", json!({ "since": "2000-01-01", "types": ["artifact"] }));
+    let ra = c.call(
+        "recent_activity",
+        json!({ "since": "2000-01-01", "types": ["artifact"] }),
+    );
     let items = ra["result"]["items"].as_array().unwrap();
     assert!(!items.is_empty());
-    assert!(items.iter().all(|i| i["type"] == "artifact"), "items: {items:?}");
+    assert!(
+        items.iter().all(|i| i["type"] == "artifact"),
+        "items: {items:?}"
+    );
 
-    let rf = c.call("recent_activity", json!({ "since": "2000-01-01", "types": ["fact"] }));
+    let rf = c.call(
+        "recent_activity",
+        json!({ "since": "2000-01-01", "types": ["fact"] }),
+    );
     let fitems = rf["result"]["items"].as_array().unwrap();
     assert!(!fitems.is_empty());
-    assert!(fitems.iter().all(|i| i["type"] == "fact"), "items: {fitems:?}");
+    assert!(
+        fitems.iter().all(|i| i["type"] == "fact"),
+        "items: {fitems:?}"
+    );
 
     // Counts use bonsai's vocabulary, not Basic Memory's.
     let counts = ra["result"]["counts"].clone();
@@ -666,7 +736,10 @@ fn recent_activity_bonsai_type_vocabulary() {
     assert!(counts.get("observations").is_none(), "counts: {counts}");
 
     // The old Basic Memory names are rejected.
-    let old = c.call("recent_activity", json!({ "since": "2000-01-01", "types": ["entity"] }));
+    let old = c.call(
+        "recent_activity",
+        json!({ "since": "2000-01-01", "types": ["entity"] }),
+    );
     assert_eq!(old["ok"], false);
     assert!(old["error"].as_str().unwrap().contains("unknown type"));
 
@@ -682,7 +755,11 @@ fn recent_activity_bonsai_type_vocabulary() {
         json!({ "since": "2000-01-01", "types": ["artifact", "topic", "belief", "fact", "relation"] }),
     );
     let counts = &all["result"]["counts"];
-    let n = |k: &str| counts[k].as_u64().unwrap_or_else(|| panic!("no count {k}: {counts}"));
+    let n = |k: &str| {
+        counts[k]
+            .as_u64()
+            .unwrap_or_else(|| panic!("no count {k}: {counts}"))
+    };
     assert_eq!(
         n("relations"),
         n("edges") + n("links") + n("fact_relations"),
@@ -706,9 +783,9 @@ fn recent_activity_bonsai_type_vocabulary() {
     let dflt = c.call("recent_activity", json!({ "since": "2000-01-01" }));
     let ditems = dflt["result"]["items"].as_array().unwrap();
     assert!(
-        ditems.iter().all(|i| i["type"] != "edge"
-            && i["type"] != "link"
-            && i["fact_kind"] != "membership"),
+        ditems
+            .iter()
+            .all(|i| i["type"] != "edge" && i["type"] != "link" && i["fact_kind"] != "membership"),
         "default leaked structural rows: {ditems:?}"
     );
     assert_eq!(
@@ -758,7 +835,10 @@ fn cite_currency_historical_and_uri_targets() {
         json!({ "claim": belief, "target": d1, "historical": true, "reason_text": "the claim is about the retired wording" }),
     );
     assert_eq!(hist["result"]["accepted"], true, "{hist}");
-    let noreason = c.call("cite", json!({ "claim": belief, "target": d1, "historical": true }));
+    let noreason = c.call(
+        "cite",
+        json!({ "claim": belief, "target": d1, "historical": true }),
+    );
     assert_eq!(noreason["ok"], false);
     assert!(noreason["error"].as_str().unwrap().contains("reason_text"));
 
@@ -767,11 +847,17 @@ fn cite_currency_historical_and_uri_targets() {
     assert_eq!(by_uri["result"]["accepted"], true, "{by_uri}");
     let suffix = c.call("cite", json!({ "claim": belief, "target": "n.md" }));
     assert_eq!(suffix["ok"], false);
-    assert!(suffix["error"].as_str().unwrap().contains("exact source URI"));
+    assert!(suffix["error"]
+        .as_str()
+        .unwrap()
+        .contains("exact source URI"));
 
     // Digests are lowercase; an uppercase hex string is treated as a URI and
     // fails resolution rather than dying later as an unresolvable target.
-    let upper = c.call("cite", json!({ "claim": belief, "target": d1.to_uppercase() }));
+    let upper = c.call(
+        "cite",
+        json!({ "claim": belief, "target": d1.to_uppercase() }),
+    );
     assert_eq!(upper["ok"], false);
     assert!(upper["error"].as_str().unwrap().contains("lowercase"));
 
@@ -855,16 +941,25 @@ fn stale_evidence_lists_drifted_cites() {
     let l = c.call("links", json!({ "reference": belief }));
     let outgoing = l["result"]["outgoing"].as_array().unwrap();
     assert_eq!(outgoing.len(), 2, "{l}");
-    let plain = outgoing.iter().find(|o| o["historical"] == false).expect("plain");
+    let plain = outgoing
+        .iter()
+        .find(|o| o["historical"] == false)
+        .expect("plain");
     assert_eq!(plain["stale"], true);
     assert_eq!(plain["current_heads"], json!([d2]));
-    let marked = outgoing.iter().find(|o| o["historical"] == true).expect("historical");
+    let marked = outgoing
+        .iter()
+        .find(|o| o["historical"] == true)
+        .expect("historical");
     assert_eq!(marked["stale"], true);
 
     // Withdrawing the accidental cite resolves its row; the fact and the
     // historical cite remain.
     assert_eq!(
-        c.call("withdraw", json!({ "target": link_event, "reason": "replaced" }))["result"]["accepted"],
+        c.call(
+            "withdraw",
+            json!({ "target": link_event, "reason": "replaced" })
+        )["result"]["accepted"],
         true
     );
     let rows = c.call("stale_evidence", json!({}))["result"]["rows"]
@@ -1022,9 +1117,11 @@ fn schema_check_and_orient() {
     assert_eq!(s0["result"]["topic_exists"], false);
 
     let k0 = c.call("check", json!({}));
-    assert!(k0["result"]["findings"].as_array().unwrap().iter().any(|v| {
-        v["code"] == "store-schema-missing"
-    }));
+    assert!(k0["result"]["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|v| { v["code"] == "store-schema-missing" }));
 
     // Create the root topic and file a schema under it.
     assert_eq!(
@@ -1048,9 +1145,11 @@ fn schema_check_and_orient() {
     assert!(s1["result"]["text"].as_str().unwrap().contains("Purpose"));
 
     let k1 = c.call("check", json!({}));
-    assert!(!k1["result"]["findings"].as_array().unwrap().iter().any(|v| {
-        v["code"] == "store-schema-missing"
-    }));
+    assert!(!k1["result"]["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|v| { v["code"] == "store-schema-missing" }));
 
     // Topic-scoped check: a topic with no schema reports topic-schema-missing.
     assert_eq!(
@@ -1058,9 +1157,11 @@ fn schema_check_and_orient() {
         true
     );
     let k2 = c.call("check", json!({ "topic": "jobs" }));
-    assert!(k2["result"]["findings"].as_array().unwrap().iter().any(|v| {
-        v["code"] == "topic-schema-missing"
-    }));
+    assert!(k2["result"]["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|v| { v["code"] == "topic-schema-missing" }));
 
     // orient composes policy + schema + check + topics.
     let o = c.call("orient", json!({}));
@@ -1098,14 +1199,26 @@ fn schema_ancestor_fallback() {
     );
 
     // A group umbrella `grp` and a subtopic `leaf`.
-    assert_eq!(c.call("topic", json!({ "id": "grp", "name": "Group" }))["result"]["accepted"], true);
-    assert_eq!(c.call("topic", json!({ "id": "leaf", "name": "Leaf" }))["result"]["accepted"], true);
     assert_eq!(
-        c.call("edge", json!({ "from": "_root", "to": "grp", "relation": "subtopic" }))["result"]["accepted"],
+        c.call("topic", json!({ "id": "grp", "name": "Group" }))["result"]["accepted"],
         true
     );
     assert_eq!(
-        c.call("edge", json!({ "from": "grp", "to": "leaf", "relation": "subtopic" }))["result"]["accepted"],
+        c.call("topic", json!({ "id": "leaf", "name": "Leaf" }))["result"]["accepted"],
+        true
+    );
+    assert_eq!(
+        c.call(
+            "edge",
+            json!({ "from": "_root", "to": "grp", "relation": "subtopic" })
+        )["result"]["accepted"],
+        true
+    );
+    assert_eq!(
+        c.call(
+            "edge",
+            json!({ "from": "grp", "to": "leaf", "relation": "subtopic" })
+        )["result"]["accepted"],
         true
     );
 
@@ -1115,7 +1228,10 @@ fn schema_ancestor_fallback() {
     assert_eq!(s["result"]["own"], false);
     assert_eq!(s["result"]["scope"], "_root");
     assert_eq!(s["result"]["head"], root_digest.as_str());
-    assert!(s["result"]["text"].as_str().unwrap().contains("Root guidance"));
+    assert!(s["result"]["text"]
+        .as_str()
+        .unwrap()
+        .contains("Root guidance"));
 
     // A group schema shadows the root one for its members.
     let g = c.call(
@@ -1133,7 +1249,10 @@ fn schema_ancestor_fallback() {
     assert_eq!(s2["result"]["own"], false);
     assert_eq!(s2["result"]["scope"], "grp");
     assert_eq!(s2["result"]["head"], grp_digest.as_str());
-    assert!(s2["result"]["text"].as_str().unwrap().contains("Group guidance"));
+    assert!(s2["result"]["text"]
+        .as_str()
+        .unwrap()
+        .contains("Group guidance"));
 }
 
 #[test]
@@ -1149,7 +1268,10 @@ fn schema_all_lists_trunks() {
 
     // Give trunk "a" a _root schema with a Purpose; "b" stays bare.
     assert_eq!(
-        c.call("topic", json!({ "id": "_root", "name": "Root", "trunk": "a" }))["result"]["accepted"],
+        c.call(
+            "topic",
+            json!({ "id": "_root", "name": "Root", "trunk": "a" })
+        )["result"]["accepted"],
         true
     );
     let a = c.call(
@@ -1284,20 +1406,38 @@ fn recent_activity_collapses_and_defaults() {
 
     // Two versions of one document collapse to the head.
     assert_eq!(
-        c.call("arrive", json!({ "content": "v1", "kind": "note", "source_uri": "doc/a.md" }))["result"]["accepted"],
+        c.call(
+            "arrive",
+            json!({ "content": "v1", "kind": "note", "source_uri": "doc/a.md" })
+        )["result"]["accepted"],
         true
     );
-    let a2 = c.call("arrive", json!({ "content": "v2", "kind": "note", "source_uri": "doc/a.md" }));
+    let a2 = c.call(
+        "arrive",
+        json!({ "content": "v2", "kind": "note", "source_uri": "doc/a.md" }),
+    );
     let d2 = a2["result"]["digest"].as_str().unwrap().to_string();
 
     // A fresh document is `new`.
-    let b = c.call("arrive", json!({ "content": "fresh", "kind": "note", "source_uri": "doc/b.md" }));
+    let b = c.call(
+        "arrive",
+        json!({ "content": "fresh", "kind": "note", "source_uri": "doc/b.md" }),
+    );
     let db = b["result"]["digest"].as_str().unwrap().to_string();
 
-    assert_eq!(c.call("topic", json!({ "id": "area", "name": "Area" }))["result"]["accepted"], true);
-    assert_eq!(c.call("believe", json!({ "text": "a claim" }))["result"]["accepted"], true);
     assert_eq!(
-        c.call("fact", json!({ "kind": "choice", "claim": "test.choice", "value": "x", "reason": "because" }))["result"]["accepted"],
+        c.call("topic", json!({ "id": "area", "name": "Area" }))["result"]["accepted"],
+        true
+    );
+    assert_eq!(
+        c.call("believe", json!({ "text": "a claim" }))["result"]["accepted"],
+        true
+    );
+    assert_eq!(
+        c.call(
+            "fact",
+            json!({ "kind": "choice", "claim": "test.choice", "value": "x", "reason": "because" })
+        )["result"]["accepted"],
         true
     );
     // A membership is a relation: hidden by default.
@@ -1327,9 +1467,15 @@ fn recent_activity_collapses_and_defaults() {
     assert_eq!(art_b["group"], db.as_str());
     assert_eq!(art_b["new"], true);
 
-    assert!(items.iter().any(|i| i["type"] == "topic" && i["topic_id"] == "area"));
-    assert!(items.iter().any(|i| i["type"] == "belief" && i["new"] == true));
-    assert!(items.iter().any(|i| i["type"] == "fact" && i["fact_kind"] == "choice"));
+    assert!(items
+        .iter()
+        .any(|i| i["type"] == "topic" && i["topic_id"] == "area"));
+    assert!(items
+        .iter()
+        .any(|i| i["type"] == "belief" && i["new"] == true));
+    assert!(items
+        .iter()
+        .any(|i| i["type"] == "fact" && i["fact_kind"] == "choice"));
 
     // Relation facts (membership) are opt-in.
     assert!(items
@@ -1356,7 +1502,10 @@ fn recent_activity_collapses_and_defaults() {
 
     // Withdrawals always surface.
     assert_eq!(
-        c.call("withdraw", json!({ "target": db, "reason": "false", "reason_text": "wrong" }))["result"]["accepted"],
+        c.call(
+            "withdraw",
+            json!({ "target": db, "reason": "false", "reason_text": "wrong" })
+        )["result"]["accepted"],
         true
     );
     let after = c.call("recent_activity", json!({ "since": "2000-01-01" }));
@@ -1437,11 +1586,17 @@ fn recent_activity_spans_trunks_by_default() {
     c.init();
 
     assert_eq!(
-        c.call("arrive", json!({ "content": "in a", "kind": "note", "trunk": "a" }))["result"]["accepted"],
+        c.call(
+            "arrive",
+            json!({ "content": "in a", "kind": "note", "trunk": "a" })
+        )["result"]["accepted"],
         true
     );
     assert_eq!(
-        c.call("arrive", json!({ "content": "in b", "kind": "note", "trunk": "b" }))["result"]["accepted"],
+        c.call(
+            "arrive",
+            json!({ "content": "in b", "kind": "note", "trunk": "b" })
+        )["result"]["accepted"],
         true
     );
 
@@ -1461,7 +1616,10 @@ fn recent_activity_spans_trunks_by_default() {
     assert_eq!(r["result"]["window"]["trunks"].as_array().unwrap().len(), 2);
 
     // An explicit single Trunk scopes it.
-    let only = c.call("recent_activity", json!({ "since": "2000-01-01", "trunk": "a" }));
+    let only = c.call(
+        "recent_activity",
+        json!({ "since": "2000-01-01", "trunk": "a" }),
+    );
     assert_eq!(only["result"]["window"]["trunks"], json!(["a"]));
 }
 
@@ -1472,14 +1630,23 @@ fn recent_activity_author_filter() {
     c.init();
 
     assert_eq!(
-        c.call("arrive", json!({ "content": "human doc", "kind": "note", "source_uri": "doc/h.md" }))["result"]["accepted"],
+        c.call(
+            "arrive",
+            json!({ "content": "human doc", "kind": "note", "source_uri": "doc/h.md" })
+        )["result"]["accepted"],
         true
     );
 
-    let human = c.call("recent_activity", json!({ "since": "2000-01-01", "author": "human" }));
+    let human = c.call(
+        "recent_activity",
+        json!({ "since": "2000-01-01", "author": "human" }),
+    );
     assert!(!human["result"]["items"].as_array().unwrap().is_empty());
 
-    let agent = c.call("recent_activity", json!({ "since": "2000-01-01", "author": "agent" }));
+    let agent = c.call(
+        "recent_activity",
+        json!({ "since": "2000-01-01", "author": "agent" }),
+    );
     assert_eq!(agent["result"]["items"].as_array().unwrap().len(), 0);
     assert_eq!(agent["result"]["counts"]["events"], 0);
 }
@@ -1527,8 +1694,12 @@ fn search_marks_currency_and_filters() {
     // `recall` also defaults to current only, with `all` / `superseded` opt-ins.
     let r_live = c.call("recall", json!({ "query": "needle" }));
     let r_live_hits = r_live["result"]["hits"].as_array().unwrap();
-    assert!(!r_live_hits.iter().any(|h| h["hit"]["digest"] == d1.as_str()));
-    assert!(r_live_hits.iter().any(|h| h["hit"]["digest"] == d2.as_str()));
+    assert!(!r_live_hits
+        .iter()
+        .any(|h| h["hit"]["digest"] == d1.as_str()));
+    assert!(r_live_hits
+        .iter()
+        .any(|h| h["hit"]["digest"] == d2.as_str()));
 
     let r_all = c.call("recall", json!({ "query": "needle", "all": true }));
     let r_all_hits = r_all["result"]["hits"].as_array().unwrap();
@@ -1571,7 +1742,10 @@ fn schema_gate_requires_read_before_agent_writes() {
     let b1 = agent.call("believe", json!({ "text": "before any read" }));
     assert_eq!(b1["result"]["accepted"], false);
     assert_eq!(b1["result"]["reason"], "schema-unread");
-    assert!(b1["result"]["proposal"].is_null(), "gate refusal must not queue");
+    assert!(
+        b1["result"]["proposal"].is_null(),
+        "gate refusal must not queue"
+    );
     let q0 = agent.call("queue", json!({}));
     assert!(q0["result"]["proposals"].as_array().unwrap().is_empty());
 
@@ -1615,7 +1789,10 @@ fn schema_gate_requires_read_before_agent_writes() {
     // Hang jobs under the root so topic-scoped reads inherit the store schema
     // (edges are authority-gated for agents under the default preset).
     assert_eq!(
-        human.call("edge", json!({ "from": "_root", "to": "jobs", "relation": "subtopic" }))["result"]["accepted"],
+        human.call(
+            "edge",
+            json!({ "from": "_root", "to": "jobs", "relation": "subtopic" })
+        )["result"]["accepted"],
         true
     );
 
@@ -1626,7 +1803,10 @@ fn schema_gate_requires_read_before_agent_writes() {
     );
     assert_eq!(a2["result"]["accepted"], true);
     assert_eq!(
-        human.call("file", json!({ "topic": "_root", "item": a2["result"]["digest"].as_str().unwrap() }))["result"]["accepted"],
+        human.call(
+            "file",
+            json!({ "topic": "_root", "item": a2["result"]["digest"].as_str().unwrap() })
+        )["result"]["accepted"],
         true
     );
     let b3 = agent.call("believe", json!({ "text": "stale ack" }));
@@ -1647,7 +1827,11 @@ fn schema_gate_requires_read_before_agent_writes() {
     // A cross-Trunk orient is a map, not the schema: it shows only head +
     // Purpose per Trunk, so it does NOT ack — the stale gate stays shut.
     let o = agent.call("orient", json!({ "trunk": "all" }));
-    assert!(o["result"]["trunks"].as_array().unwrap().iter().any(|t| t["status"] == "ok"));
+    assert!(o["result"]["trunks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|t| t["status"] == "ok"));
     let g = agent.call("topic", json!({ "id": "gigs", "name": "Gigs" }));
     assert_eq!(g["result"]["reason"], "schema-stale");
 
@@ -1666,7 +1850,10 @@ fn schema_gate_requires_read_before_agent_writes() {
         json!({ "content": "# Trunk v3\n\n## Purpose\nTesting.\n", "kind": "schema", "source_uri": "schema/root.md" }),
     );
     assert_eq!(
-        human.call("file", json!({ "topic": "_root", "item": a3["result"]["digest"].as_str().unwrap() }))["result"]["accepted"],
+        human.call(
+            "file",
+            json!({ "topic": "_root", "item": a3["result"]["digest"].as_str().unwrap() })
+        )["result"]["accepted"],
         true
     );
     let b4 = agent.call("believe", json!({ "text": "stale again" }));

@@ -52,7 +52,8 @@ pub fn fork_root(folded: &Fold) -> Option<String> {
 }
 
 fn filed_heads(folded: &Fold, topic_id: &str) -> Vec<(String, Vec<String>)> {
-    let mut resolved: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
+    let mut resolved: std::collections::HashMap<String, Vec<String>> =
+        std::collections::HashMap::new();
     for item in folded.membership.get(topic_id).cloned().unwrap_or_default() {
         for head in artifact_heads(folded, &item) {
             resolved.entry(head).or_default().push(item.clone());
@@ -72,7 +73,13 @@ pub fn forks(folded: &Fold) -> Vec<Fork> {
         return Vec::new();
     };
     let mut out: Vec<Fork> = Vec::new();
-    for topic_id in folded.topics.get(&root).map(|t| &t.subtopics).cloned().unwrap_or_default() {
+    for topic_id in folded
+        .topics
+        .get(&root)
+        .map(|t| &t.subtopics)
+        .cloned()
+        .unwrap_or_default()
+    {
         let Some(topic) = folded.topics.get(&topic_id) else {
             continue;
         };
@@ -98,8 +105,16 @@ pub fn forks(folded: &Fold) -> Vec<Fork> {
         });
     }
     out.sort_by(|a, b| {
-        let an = a.name.clone().filter(|n| !n.is_empty()).unwrap_or_else(|| a.topic_id.clone());
-        let bn = b.name.clone().filter(|n| !n.is_empty()).unwrap_or_else(|| b.topic_id.clone());
+        let an = a
+            .name
+            .clone()
+            .filter(|n| !n.is_empty())
+            .unwrap_or_else(|| a.topic_id.clone());
+        let bn = b
+            .name
+            .clone()
+            .filter(|n| !n.is_empty())
+            .unwrap_or_else(|| b.topic_id.clone());
         an.cmp(&bn).then_with(|| a.topic_id.cmp(&b.topic_id))
     });
     out

@@ -204,17 +204,16 @@ pub fn secret_shape(data: &[u8]) -> Option<&'static str> {
     if after_prefix(data, b"AKIA", 16, |b| b.is_ascii_alphanumeric()) {
         return Some("aws access key id");
     }
-    if after_prefix(data, b"AIza", 35, |b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-') {
+    if after_prefix(data, b"AIza", 35, |b| {
+        b.is_ascii_alphanumeric() || b == b'_' || b == b'-'
+    }) {
         return Some("google api key");
     }
     if after_prefix(data, b"xox", 13, |b| b.is_ascii_alphanumeric() || b == b'-') {
         return Some("slack token");
     }
     // -----BEGIN [A-Z ]*PRIVATE KEY-----
-    if let Some(at) = upper
-        .windows(11)
-        .position(|w| w == b"-----BEGIN ")
-    {
+    if let Some(at) = upper.windows(11).position(|w| w == b"-----BEGIN ") {
         let rest = &upper[at + 11..];
         let end = rest.iter().position(|b| *b == b'\n').unwrap_or(rest.len());
         let head = &rest[..end.min(rest.len())];
@@ -387,7 +386,11 @@ pub fn select(
             };
             entries.sort();
             for path in entries {
-                let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+                let name = path
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .to_string();
                 if path.is_dir() {
                     if !name.starts_with('.') {
                         stack.push(path);
@@ -397,7 +400,9 @@ pub fn select(
                 if !path.is_file() || path.is_symlink() || !name.ends_with(".md") {
                     continue;
                 }
-                let Ok(rel) = path.strip_prefix(&rule.path) else { continue };
+                let Ok(rel) = path.strip_prefix(&rule.path) else {
+                    continue;
+                };
                 let rel = rel.to_string_lossy().to_string();
                 if is_junk_rel(&rel) {
                     continue;
@@ -419,7 +424,9 @@ pub fn select(
                         .ok();
                     buf
                 };
-                let Ok(text) = std::str::from_utf8(&head_bytes) else { continue };
+                let Ok(text) = std::str::from_utf8(&head_bytes) else {
+                    continue;
+                };
                 // A mirror file is never a source, wherever it turns up (D15):
                 // the configured mirror roots above, and the marker itself.
                 if frontmatter_scalar(text, "bonsai-mirror").as_deref() == Some("true") {
@@ -522,10 +529,7 @@ pub fn watch_pass(
                 )));
             }
         }
-        lines.push(format!(
-            "tracked {} new note(s)",
-            selection.to_track.len()
-        ));
+        lines.push(format!("tracked {} new note(s)", selection.to_track.len()));
     }
 
     // Refresh: selected tracked uris + the new tracks.
@@ -563,10 +567,14 @@ pub fn watch_pass(
         ));
     }
     for uri in &selection.deselected {
-        lines.push(format!("deselected {uri}: no longer selected; `bonsai untrack` to remove"));
+        lines.push(format!(
+            "deselected {uri}: no longer selected; `bonsai untrack` to remove"
+        ));
     }
     for uri in &selection.missing {
-        lines.push(format!("missing {uri}: file gone; `bonsai untrack` to remove"));
+        lines.push(format!(
+            "missing {uri}: file gone; `bonsai untrack` to remove"
+        ));
     }
     if !selection.unresolvable.is_empty() {
         lines.push(format!(
@@ -674,15 +682,22 @@ pub fn export(root: &Path, trunk: &str, out: &Path) -> Result<ExportReport, CliE
     // reverse index: digest -> topic slugs listing it
     let mut in_topics: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (topic_id, members) in &folded.membership {
-        let Some(slug) = topic_slug.get(topic_id) else { continue };
+        let Some(slug) = topic_slug.get(topic_id) else {
+            continue;
+        };
         for member in members {
-            in_topics.entry(member.clone()).or_default().push(slug.clone());
+            in_topics
+                .entry(member.clone())
+                .or_default()
+                .push(slug.clone());
         }
     }
 
     // ---- notes/<slug>.md
     for (digest, artifact) in &notes {
-        let Some(blob) = contract.resolve(digest) else { continue };
+        let Some(blob) = contract.resolve(digest) else {
+            continue;
+        };
         let body = String::from_utf8_lossy(&blob).into_owned();
         let uri = artifact.source_uri.as_deref().unwrap_or("");
         let mut fm = format!(
@@ -714,7 +729,9 @@ pub fn export(root: &Path, trunk: &str, out: &Path) -> Result<ExportReport, CliE
             continue; // ambiguous: the audit flags it; mirror nothing
         }
         let filing = &heads[0];
-        let Some(blob) = contract.resolve(&filing.head) else { continue };
+        let Some(blob) = contract.resolve(&filing.head) else {
+            continue;
+        };
         let body = String::from_utf8_lossy(&blob).into_owned();
         let slug = topic_slug
             .get(topic_id)
@@ -736,7 +753,11 @@ pub fn export(root: &Path, trunk: &str, out: &Path) -> Result<ExportReport, CliE
         let topic = &folded.topics[*id];
         let slug = &topic_slug[*id];
         let mut body = String::new();
-        let label = topic.name.as_deref().filter(|n| !n.is_empty()).unwrap_or(id);
+        let label = topic
+            .name
+            .as_deref()
+            .filter(|n| !n.is_empty())
+            .unwrap_or(id);
         let mut fm = format!(
             "---\nbonsai-mirror: true\nbonsai-topic: {}\ntitle: {}\n---\n\n# {}\n\n",
             yaml_value(id),
@@ -814,15 +835,13 @@ pub fn export(root: &Path, trunk: &str, out: &Path) -> Result<ExportReport, CliE
 
     // ---- MOC.md: the DAG + index + headless tracked uris
     let graph = topic_graph(&folded, false);
-    let mut moc = String::from(
-        "---\nbonsai-mirror: true\nbonsai-trunk: ",
-    );
+    let mut moc = String::from("---\nbonsai-mirror: true\nbonsai-trunk: ");
+    moc.push_str(trunk);
+    moc.push_str("\n---\n\n# Bonsai — ");
     moc.push_str(trunk);
     moc.push_str(
-        "\n---\n\n# Bonsai — ",
+        "\n\n> Regenerated by `bonsai export` — edit the source, not the mirror.\n\n```mermaid\n",
     );
-    moc.push_str(trunk);
-    moc.push_str("\n\n> Regenerated by `bonsai export` — edit the source, not the mirror.\n\n```mermaid\n");
     moc.push_str(&to_mermaid(&graph, None));
     moc.push_str("```\n\n## Topics\n");
     for id in &topic_ids {
@@ -842,7 +861,9 @@ pub fn export(root: &Path, trunk: &str, out: &Path) -> Result<ExportReport, CliE
     if !headless.is_empty() {
         moc.push_str("\n## No current version\n\n");
         for uri in headless {
-            moc.push_str(&format!("- {uri} — withdrawn or untrackable; the log keeps the history\n"));
+            moc.push_str(&format!(
+                "- {uri} — withdrawn or untrackable; the log keeps the history\n"
+            ));
         }
     }
     expected.insert(out.join("MOC.md"), moc);
@@ -862,7 +883,9 @@ pub fn export(root: &Path, trunk: &str, out: &Path) -> Result<ExportReport, CliE
         report.written += 1;
     }
     for dir in [&topics_dir, &notes_dir, &schemas_dir] {
-        let Ok(rd) = std::fs::read_dir(dir) else { continue };
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            continue;
+        };
         for entry in rd.filter_map(|e| e.ok().map(|e| e.path())) {
             let is_md = entry.extension().map(|e| e == "md").unwrap_or(false);
             if is_md && !expected.contains_key(&entry) {
@@ -993,7 +1016,8 @@ pub fn freshness(folded: &bonsai_projection::fold::Fold, trunk: &str, uri: &str)
     let Some(root) = roots.get(label) else {
         return json!({ "state": "untracked", "uri": uri });
     };
-    let (Ok(root_canon), Ok(canon)) = (std::fs::canonicalize(root), std::fs::canonicalize(&path)) else {
+    let (Ok(root_canon), Ok(canon)) = (std::fs::canonicalize(root), std::fs::canonicalize(&path))
+    else {
         return json!({ "state": "untracked", "uri": uri });
     };
     if !canon.starts_with(&root_canon) {
@@ -1074,13 +1098,7 @@ pub fn gone_rows(
         }
         let heads: Vec<String> = bonsai_projection::fold::artifact_heads(folded, target)
             .into_iter()
-            .filter(|d| {
-                folded
-                    .artifacts
-                    .get(d)
-                    .map(|a| a.current)
-                    .unwrap_or(false)
-            })
+            .filter(|d| folded.artifacts.get(d).map(|a| a.current).unwrap_or(false))
             .collect();
         let mut row = json!({
             "claim": claim,

@@ -29,7 +29,10 @@ pub fn batch_conflicts(items: &[(String, Value)]) -> HashMap<String, Vec<String>
         let payload = embedded.get("payload").unwrap_or(&Value::Null);
         let key = match EventType::from_str(event_type) {
             Some(EventType::ArtifactArrived) => {
-                let uri = payload.get("source_uri").and_then(Value::as_str).unwrap_or("");
+                let uri = payload
+                    .get("source_uri")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
                 if uri.is_empty() {
                     continue;
                 }

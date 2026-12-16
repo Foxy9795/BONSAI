@@ -30,7 +30,10 @@ fn conformance_dir() -> PathBuf {
 
 fn temp_store(name: &str) -> PathBuf {
     let mut p = std::env::temp_dir();
-    p.push(format!("bonsai-retr-conformance-{}-{name}", std::process::id()));
+    p.push(format!(
+        "bonsai-retr-conformance-{}-{name}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&p);
     std::fs::create_dir_all(&p).expect("create temp store");
     p
@@ -64,15 +67,16 @@ fn substitute(v: &Value, ctx: &Ctx) -> Value {
         }
         Value::Array(items) => Value::Array(items.iter().map(|i| substitute(i, ctx)).collect()),
         Value::Object(map) => Value::Object(
-            map.iter().map(|(k, val)| (k.clone(), substitute(val, ctx))).collect(),
+            map.iter()
+                .map(|(k, val)| (k.clone(), substitute(val, ctx)))
+                .collect(),
         ),
         other => other.clone(),
     }
 }
 
 fn replay(path: &Path) -> (Log, Value) {
-    let scenario: Value =
-        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let scenario: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     let work = temp_store(&path.file_stem().unwrap().to_string_lossy());
     let cas = Cas::local(work.join("cas"));
     let mut log = Log::new(work.join("log.db"), cas.clone());
@@ -84,8 +88,16 @@ fn replay(path: &Path) -> (Log, Value) {
             ctx.blob.insert(name.clone(), digest);
         }
     }
-    for step in scenario.get("steps").and_then(Value::as_array).map(|a| a.as_slice()).unwrap_or(&[]) {
-        let label = step.get("label").and_then(Value::as_str).map(str::to_string);
+    for step in scenario
+        .get("steps")
+        .and_then(Value::as_array)
+        .map(|a| a.as_slice())
+        .unwrap_or(&[])
+    {
+        let label = step
+            .get("label")
+            .and_then(Value::as_str)
+            .map(str::to_string);
         let author = substitute(&step["author"], &ctx);
         let author = author.as_str().unwrap_or("").to_string();
         let event = substitute(&step["event"], &ctx);
@@ -113,9 +125,9 @@ fn replay(path: &Path) -> (Log, Value) {
 }
 
 fn str_set<'a>(args: &'a Value, key: &str) -> Option<HashSet<&'a str>> {
-    args.get(key).and_then(Value::as_array).map(|a| {
-        a.iter().map(|v| v.as_str().unwrap()).collect()
-    })
+    args.get(key)
+        .and_then(Value::as_array)
+        .map(|a| a.iter().map(|v| v.as_str().unwrap()).collect())
 }
 
 fn hit_json(h: &Hit) -> Value {
@@ -155,8 +167,14 @@ fn run_queries(log: &Log, folded: &bonsai_projection::fold::Fold, queries: &Valu
             let origins = str_set(args, "origins");
             let approved = args.get("approved").and_then(Value::as_bool);
             let match_ = args.get("match").and_then(Value::as_str).unwrap_or("terms");
-            let any_terms = args.get("any_terms").and_then(Value::as_bool).unwrap_or(false);
-            let case_sensitive = args.get("case_sensitive").and_then(Value::as_bool).unwrap_or(false);
+            let any_terms = args
+                .get("any_terms")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let case_sensitive = args
+                .get("case_sensitive")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
             let hits = search(
                 folded,
                 &resolve,
@@ -178,8 +196,18 @@ fn run_queries(log: &Log, folded: &bonsai_projection::fold::Fold, queries: &Valu
             let query = args["query"].as_str().unwrap();
             let only = str_set(args, "only");
             let kinds = str_set(args, "kinds");
-            let require_all = args.get("require_all").and_then(Value::as_bool).unwrap_or(false);
-            let result = recall_result(folded, &resolve, query, only.as_ref(), kinds.as_ref(), require_all);
+            let require_all = args
+                .get("require_all")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let result = recall_result(
+                folded,
+                &resolve,
+                query,
+                only.as_ref(),
+                kinds.as_ref(),
+                require_all,
+            );
             out.push(json!({
                 "arm": "recall",
                 "args": args,
@@ -213,9 +241,14 @@ fn retrieval_reproduces_query_goldens() {
 
     let mut failures = Vec::new();
     for scenario_path in scenarios {
-        let name = scenario_path.file_stem().unwrap().to_string_lossy().to_string();
+        let name = scenario_path
+            .file_stem()
+            .unwrap()
+            .to_string_lossy()
+            .to_string();
         let golden: Value = serde_json::from_str(
-            &std::fs::read_to_string(dir.join("goldens").join(format!("{name}.golden.json"))).unwrap(),
+            &std::fs::read_to_string(dir.join("goldens").join(format!("{name}.golden.json")))
+                .unwrap(),
         )
         .unwrap();
         let (log, scenario) = replay(&scenario_path);
@@ -227,7 +260,13 @@ fn retrieval_reproduces_query_goldens() {
                 failures.push(format!("{name}: query count"));
                 continue;
             }
-            for (i, (c, g)) in current.as_array().unwrap().iter().zip(golden_queries).enumerate() {
+            for (i, (c, g)) in current
+                .as_array()
+                .unwrap()
+                .iter()
+                .zip(golden_queries)
+                .enumerate()
+            {
                 if !canon_eq(c, g) {
                     failures.push(format!("{name}: queries[{i}]"));
                 }

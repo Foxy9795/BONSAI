@@ -32,7 +32,15 @@ pub fn fold_to_json(folded: &Fold) -> Value {
 
     let mut membership = Map::new();
     for (topic_id, members) in &folded.membership {
-        membership.insert(topic_id.clone(), Value::Array(sorted_strings(members).into_iter().map(Value::String).collect()));
+        membership.insert(
+            topic_id.clone(),
+            Value::Array(
+                sorted_strings(members)
+                    .into_iter()
+                    .map(Value::String)
+                    .collect(),
+            ),
+        );
     }
 
     let mut artifacts = Map::new();
@@ -244,9 +252,7 @@ pub fn load_checkpoint(data: &[u8]) -> Result<Fold, ()> {
 /// defaults as the reference: missing optional fields fall back, ``current``
 /// and ``superseded_by`` are recomputed, and unknown keys are ignored.
 fn fold_from_json(doc: &Value) -> Result<Fold, ()> {
-    use crate::fold::{
-        Artifact, Belief, Fact, Link, Provenance, Scar, Topic,
-    };
+    use crate::fold::{Artifact, Belief, Fact, Link, Provenance, Scar, Topic};
     use bonsai_substrate::events::{ArtifactKind, FactKind, LinkRelation};
 
     let obj = doc.as_object().ok_or(())?;
@@ -284,8 +290,13 @@ fn fold_from_json(doc: &Value) -> Result<Fold, ()> {
 
     let mut facts = HashMap::new();
     for record in obj.get("facts").and_then(Value::as_array).ok_or(())? {
-        let kind = FactKind::from_str(record.get("kind").and_then(Value::as_str).ok_or(())?).ok_or(())?;
-        let claim_id = record.get("claim_id").and_then(Value::as_str).ok_or(())?.to_string();
+        let kind =
+            FactKind::from_str(record.get("kind").and_then(Value::as_str).ok_or(())?).ok_or(())?;
+        let claim_id = record
+            .get("claim_id")
+            .and_then(Value::as_str)
+            .ok_or(())?
+            .to_string();
         let reason_text = match record.get("reason_text") {
             None | Some(Value::Null) => None,
             Some(Value::String(s)) => Some(s.clone()),
@@ -302,11 +313,19 @@ fn fold_from_json(doc: &Value) -> Result<Fold, ()> {
             (kind, claim_id.clone()),
             Fact {
                 claim_id,
-                claim: record.get("claim").and_then(Value::as_str).ok_or(())?.to_string(),
+                claim: record
+                    .get("claim")
+                    .and_then(Value::as_str)
+                    .ok_or(())?
+                    .to_string(),
                 kind,
                 value: record.get("value").cloned().ok_or(())?,
                 cites: if cites.is_empty() { None } else { Some(cites) },
-                author: record.get("author").and_then(Value::as_str).ok_or(())?.to_string(),
+                author: record
+                    .get("author")
+                    .and_then(Value::as_str)
+                    .ok_or(())?
+                    .to_string(),
                 seq: record.get("seq").and_then(Value::as_u64).ok_or(())?,
                 reason_text,
             },
@@ -324,15 +343,25 @@ fn fold_from_json(doc: &Value) -> Result<Fold, ()> {
                     other => other.cloned(),
                 },
                 mime: spec.get("mime").and_then(Value::as_str).map(str::to_string),
-                source_uri: spec.get("source_uri").and_then(Value::as_str).map(str::to_string),
+                source_uri: spec
+                    .get("source_uri")
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
                 kind: match spec.get("kind") {
                     None | Some(Value::Null) => None,
                     Some(Value::String(s)) => Some(ArtifactKind::from_str(s).ok_or(())?),
                     Some(_) => return Err(()),
                 },
-                author: spec.get("author").and_then(Value::as_str).ok_or(())?.to_string(),
+                author: spec
+                    .get("author")
+                    .and_then(Value::as_str)
+                    .ok_or(())?
+                    .to_string(),
                 seq: spec.get("seq").and_then(Value::as_u64).ok_or(())?,
-                supersedes: spec.get("supersedes").and_then(Value::as_str).map(str::to_string),
+                supersedes: spec
+                    .get("supersedes")
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
                 current: spec.get("current").and_then(Value::as_bool).unwrap_or(true),
             },
         );
@@ -340,7 +369,10 @@ fn fold_from_json(doc: &Value) -> Result<Fold, ()> {
     let mut superseded_by: HashMap<String, Vec<String>> = HashMap::new();
     for (digest, artifact) in &artifacts {
         if let Some(sup) = &artifact.supersedes {
-            superseded_by.entry(sup.clone()).or_default().push(digest.clone());
+            superseded_by
+                .entry(sup.clone())
+                .or_default()
+                .push(digest.clone());
         }
     }
     for successors in superseded_by.values_mut() {
@@ -377,7 +409,8 @@ fn fold_from_json(doc: &Value) -> Result<Fold, ()> {
     let digests: std::collections::HashSet<String> = artifacts.keys().cloned().collect();
     let mut live_descendants: HashMap<String, Vec<String>> = HashMap::new();
     for digest in &digests {
-        let mut seen: std::collections::HashSet<String> = std::collections::HashSet::from([digest.clone()]);
+        let mut seen: std::collections::HashSet<String> =
+            std::collections::HashSet::from([digest.clone()]);
         let mut stack = vec![digest.clone()];
         let mut out = Vec::new();
         while let Some(node) = stack.pop() {
@@ -412,28 +445,65 @@ fn fold_from_json(doc: &Value) -> Result<Fold, ()> {
             digest.clone(),
             Belief {
                 digest: digest.clone(),
-                author: spec.get("author").and_then(Value::as_str).ok_or(())?.to_string(),
+                author: spec
+                    .get("author")
+                    .and_then(Value::as_str)
+                    .ok_or(())?
+                    .to_string(),
                 seq: spec.get("seq").and_then(Value::as_u64).ok_or(())?,
-                standing: spec.get("standing").and_then(Value::as_str).ok_or(())?.to_string(),
-                supersedes: spec.get("supersedes").and_then(Value::as_str).map(str::to_string),
+                standing: spec
+                    .get("standing")
+                    .and_then(Value::as_str)
+                    .ok_or(())?
+                    .to_string(),
+                supersedes: spec
+                    .get("supersedes")
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
                 current: spec.get("current").and_then(Value::as_bool).ok_or(())?,
-                scarred_by: spec.get("scarred_by").and_then(Value::as_str).map(str::to_string),
+                scarred_by: spec
+                    .get("scarred_by")
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
             },
         );
     }
 
     let mut scars = Vec::new();
-    for spec in obj.get("scars").and_then(Value::as_array).unwrap_or(&vec![]) {
+    for spec in obj
+        .get("scars")
+        .and_then(Value::as_array)
+        .unwrap_or(&vec![])
+    {
         scars.push(Scar {
-            event: spec.get("event").and_then(Value::as_str).ok_or(())?.to_string(),
-            target: spec.get("target").and_then(Value::as_str).ok_or(())?.to_string(),
+            event: spec
+                .get("event")
+                .and_then(Value::as_str)
+                .ok_or(())?
+                .to_string(),
+            target: spec
+                .get("target")
+                .and_then(Value::as_str)
+                .ok_or(())?
+                .to_string(),
             claim_key: match spec.get("claim_key") {
                 None | Some(Value::Null) => None,
-                Some(Value::Array(a)) => Some(a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()),
+                Some(Value::Array(a)) => Some(
+                    a.iter()
+                        .filter_map(|v| v.as_str().map(str::to_string))
+                        .collect(),
+                ),
                 Some(_) => return Err(()),
             },
-            reason_text: spec.get("reason_text").and_then(Value::as_str).map(str::to_string),
-            author: spec.get("author").and_then(Value::as_str).ok_or(())?.to_string(),
+            reason_text: spec
+                .get("reason_text")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            author: spec
+                .get("author")
+                .and_then(Value::as_str)
+                .ok_or(())?
+                .to_string(),
             seq: spec.get("seq").and_then(Value::as_u64).ok_or(())?,
             reversals: spec
                 .get("reversals")
@@ -448,10 +518,21 @@ fn fold_from_json(doc: &Value) -> Result<Fold, ()> {
     let mut links = Vec::new();
     for record in obj.get("links").and_then(Value::as_array).ok_or(())? {
         links.push(Link {
-            claim: record.get("claim").and_then(Value::as_str).ok_or(())?.to_string(),
+            claim: record
+                .get("claim")
+                .and_then(Value::as_str)
+                .ok_or(())?
+                .to_string(),
             target: Span::from_pointer(record.get("target").ok_or(())?).ok_or(())?,
-            relation: LinkRelation::from_str(record.get("relation").and_then(Value::as_str).ok_or(())?).ok_or(())?,
-            author: record.get("author").and_then(Value::as_str).ok_or(())?.to_string(),
+            relation: LinkRelation::from_str(
+                record.get("relation").and_then(Value::as_str).ok_or(())?,
+            )
+            .ok_or(())?,
+            author: record
+                .get("author")
+                .and_then(Value::as_str)
+                .ok_or(())?
+                .to_string(),
             seq: record.get("seq").and_then(Value::as_u64).ok_or(())?,
             target_kind: match record.get("target_kind") {
                 None | Some(Value::Null) => None,
@@ -488,15 +569,37 @@ fn fold_from_json(doc: &Value) -> Result<Fold, ()> {
         .collect();
 
     let mut provenance = HashMap::new();
-    for (key, spec) in obj.get("provenance").and_then(Value::as_object).cloned().unwrap_or_default() {
+    for (key, spec) in obj
+        .get("provenance")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default()
+    {
         provenance.insert(
             key.clone(),
             Provenance {
-                origin: spec.get("origin").and_then(Value::as_str).ok_or(())?.to_string(),
-                authority: spec.get("authority").and_then(Value::as_str).ok_or(())?.to_string(),
-                approved_by: spec.get("approved_by").and_then(Value::as_str).map(str::to_string),
-                proposal: spec.get("proposal").and_then(Value::as_str).map(str::to_string),
-                batch: spec.get("batch").and_then(Value::as_str).map(str::to_string),
+                origin: spec
+                    .get("origin")
+                    .and_then(Value::as_str)
+                    .ok_or(())?
+                    .to_string(),
+                authority: spec
+                    .get("authority")
+                    .and_then(Value::as_str)
+                    .ok_or(())?
+                    .to_string(),
+                approved_by: spec
+                    .get("approved_by")
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
+                proposal: spec
+                    .get("proposal")
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
+                batch: spec
+                    .get("batch")
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
                 batch_size: spec.get("batch_size").and_then(Value::as_i64),
                 role: spec.get("role").and_then(Value::as_str).map(str::to_string),
                 note: spec.get("note").and_then(Value::as_str).map(str::to_string),

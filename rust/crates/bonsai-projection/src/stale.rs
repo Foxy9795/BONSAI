@@ -34,13 +34,7 @@ pub fn link_staleness(folded: &Fold, link: &Link) -> (bool, Vec<String>) {
         }
         let citable: Vec<String> = artifact_heads(folded, &link.target.hash)
             .into_iter()
-            .filter(|d| {
-                folded
-                    .artifacts
-                    .get(d)
-                    .map(|a| a.current)
-                    .unwrap_or(false)
-            })
+            .filter(|d| folded.artifacts.get(d).map(|a| a.current).unwrap_or(false))
             .collect();
         return (true, citable);
     }
@@ -157,13 +151,7 @@ pub fn stale_evidence(log: &Log, folded: &Fold) -> Value {
             let heads: Vec<String> = if folded.artifacts.contains_key(&span.hash) {
                 artifact_heads(folded, &span.hash)
                     .into_iter()
-                    .filter(|d| {
-                        folded
-                            .artifacts
-                            .get(d)
-                            .map(|a| a.current)
-                            .unwrap_or(false)
-                    })
+                    .filter(|d| folded.artifacts.get(d).map(|a| a.current).unwrap_or(false))
                     .collect()
             } else {
                 Vec::new()

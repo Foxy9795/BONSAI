@@ -31,8 +31,14 @@ fn long_lived_log_observes_external_topic_writes() {
 
     // The human (B) creates two topics that A has never seen.
     for id in ["foo", "bar"] {
-        let r = b.append(&json!({"type": "topic-create", "payload": {"id": id}}), "human");
-        assert!(matches!(r, AppendResult::Accept(_)), "topic {id} should be accepted");
+        let r = b.append(
+            &json!({"type": "topic-create", "payload": {"id": id}}),
+            "human",
+        );
+        assert!(
+            matches!(r, AppendResult::Accept(_)),
+            "topic {id} should be accepted"
+        );
     }
 
     // A's `topics` cache is now stale. Before the fix, this edge was rejected

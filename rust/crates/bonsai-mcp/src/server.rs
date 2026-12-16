@@ -634,7 +634,10 @@ fn schema_value(c: &mut Contract, topic: Option<&str>) -> Result<Value, String> 
                 .get(&filing.head)
                 .and_then(|a| a.source_uri.clone());
             let Some(bytes) = c.resolve(&filing.head) else {
-                return Err(format!("schema head {} is missing from the CAS", filing.head));
+                return Err(format!(
+                    "schema head {} is missing from the CAS",
+                    filing.head
+                ));
             };
             let text = String::from_utf8_lossy(&bytes).into_owned();
             let shown = truncate_utf8(&text, 65536);
@@ -725,8 +728,7 @@ impl BonsaiServer {
     pub fn from_env() -> Result<Self, String> {
         // Load once to fail fast, but do not cache: Trunks are planted and
         // chopped on disk, so every call re-reads the registry via `registry()`.
-        TrunkRegistry::load(None)
-            .map_err(|e| format!("cannot load the Trunk registry: {e}"))?;
+        TrunkRegistry::load(None).map_err(|e| format!("cannot load the Trunk registry: {e}"))?;
         let author = std::env::var("BONSAI_AUTHOR")
             .ok()
             .filter(|s| !s.is_empty())
@@ -912,11 +914,7 @@ fn looks_like_key_value(text: &str) -> bool {
         };
         let key = line[..eq].trim();
         let val = line[eq + 1..].trim();
-        if key.is_empty()
-            || val.is_empty()
-            || val.starts_with('=')
-            || val.starts_with('>')
-        {
+        if key.is_empty() || val.is_empty() || val.starts_with('=') || val.starts_with('>') {
             return false;
         }
         // An identifier-shaped key: no spaces, and either a dotted
@@ -1340,7 +1338,8 @@ impl BonsaiServer {
                 Resolved::Artifact { digest } => {
                     match doc.get("artifacts").and_then(|a| a.get(digest.as_str())) {
                         Some(v) => {
-                            let mut out = json!({ "type": "artifact", "digest": digest, "entry": v });
+                            let mut out =
+                                json!({ "type": "artifact", "digest": digest, "entry": v });
                             if let Some(uri) = folded
                                 .artifacts
                                 .get(&digest)
@@ -1414,11 +1413,9 @@ impl BonsaiServer {
         description = "Version history for an artifact source URI: every arrival, newest first, with seq/created_at/digest/size and whether it is the current head. A bare filename resolves by unique path suffix; ambiguity lists the candidates. `trunk` defaults to `BONSAI_TRUNK` unless passed."
     )]
     fn history(&self, Parameters(p): Parameters<HistoryParams>) -> String {
-        match self.with_contract(p.trunk.as_deref(), |c| {
-            match c.history(&p.uri) {
-                Ok(v) => ok(v),
-                Err(e) => err(e),
-            }
+        match self.with_contract(p.trunk.as_deref(), |c| match c.history(&p.uri) {
+            Ok(v) => ok(v),
+            Err(e) => err(e),
         }) {
             Ok(s) => s,
             Err(e) => err(e),
@@ -1645,8 +1642,7 @@ impl BonsaiServer {
             limit: p.limit.map(|l| l.clamp(1, 200) as usize).unwrap_or(50),
         };
         let mut items: Vec<Value> = Vec::new();
-        let mut totals: std::collections::BTreeMap<String, u64> =
-            std::collections::BTreeMap::new();
+        let mut totals: std::collections::BTreeMap<String, u64> = std::collections::BTreeMap::new();
         let mut window: Option<Value> = None;
         let mut trunks_used: Vec<String> = Vec::new();
         for name in trunks {
@@ -1944,7 +1940,9 @@ impl BonsaiServer {
         append_json(c, &prep.event, &self.author, prep.extra)
     }
 
-    #[tool(description = "Create a topic (the index), optionally with a display name. A refusal is not an error — the result carries `accepted:false` plus a `proposal` hash when queued for human approval.")]
+    #[tool(
+        description = "Create a topic (the index), optionally with a display name. A refusal is not an error — the result carries `accepted:false` plus a `proposal` hash when queued for human approval."
+    )]
     fn topic(&self, Parameters(p): Parameters<TopicParams>) -> String {
         let name = match self.trunk_name(p.trunk.as_deref()) {
             Ok(n) => n,
@@ -1976,7 +1974,9 @@ impl BonsaiServer {
         }
     }
 
-    #[tool(description = "Add a belief (a falsifiable prose claim). Returns the digest. A refusal is not an error — the result carries `accepted:false` plus a `proposal` hash when queued for human approval.")]
+    #[tool(
+        description = "Add a belief (a falsifiable prose claim). Returns the digest. A refusal is not an error — the result carries `accepted:false` plus a `proposal` hash when queued for human approval."
+    )]
     fn believe(&self, Parameters(p): Parameters<BelieveParams>) -> String {
         let name = match self.trunk_name(p.trunk.as_deref()) {
             Ok(n) => n,
@@ -2059,7 +2059,9 @@ impl BonsaiServer {
         }
     }
 
-    #[tool(description = "Withdraw an earlier event (reason: replaced|false). Monotonic. A refusal is not an error — the result carries `accepted:false` plus a `proposal` hash when queued for human approval.")]
+    #[tool(
+        description = "Withdraw an earlier event (reason: replaced|false). Monotonic. A refusal is not an error — the result carries `accepted:false` plus a `proposal` hash when queued for human approval."
+    )]
     fn withdraw(&self, Parameters(p): Parameters<WithdrawParams>) -> String {
         let name = match self.trunk_name(p.trunk.as_deref()) {
             Ok(n) => n,

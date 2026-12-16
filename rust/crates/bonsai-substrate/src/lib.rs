@@ -19,8 +19,8 @@ pub mod trunk;
 pub use authority::{Actor, Policy};
 pub use cas::{Cas, LocalBackend};
 pub use events::{
-    ApprovalRole, ArtifactKind, EdgeRelation, EventType, FactKind, LinkRelation,
-    Preset, RejectReason, ValidationError, WithdrawReason,
+    ApprovalRole, ArtifactKind, EdgeRelation, EventType, FactKind, LinkRelation, Preset,
+    RejectReason, ValidationError, WithdrawReason,
 };
 pub use identity::{canonical_json, claim_id, is_digest, normalize_json, sha256_hex, Span};
 pub use log::{Accept, Event, Log, Reject};

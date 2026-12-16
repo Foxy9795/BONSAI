@@ -154,9 +154,8 @@ pub fn effective_schema(
         }));
     }
     let parents = parent_map(folded);
-    let mut queue: VecDeque<String> = VecDeque::from(
-        parents.get(topic_id).cloned().unwrap_or_default(),
-    );
+    let mut queue: VecDeque<String> =
+        VecDeque::from(parents.get(topic_id).cloned().unwrap_or_default());
     let mut seen: HashSet<String> = HashSet::new();
     while let Some(scope) = queue.pop_front() {
         if !seen.insert(scope.clone()) {

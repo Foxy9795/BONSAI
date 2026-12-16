@@ -180,7 +180,10 @@ pub fn py_repr_float(x: f64) -> String {
                 format!("{whole}.{frac}")
             }
         } else {
-            format!("0.{}", format!("{}{}", "0".repeat((-e - 1) as usize), digits))
+            format!(
+                "0.{}",
+                format!("{}{}", "0".repeat((-e - 1) as usize), digits)
+            )
         }
     } else {
         // Scientific: one leading digit, then the rest, then e+NN.
@@ -214,7 +217,11 @@ impl Span {
         if !is_digest(&hash) {
             return Err("hash must be a 64-hex sha256 digest");
         }
-        Ok(Span { hash, offset, length })
+        Ok(Span {
+            hash,
+            offset,
+            length,
+        })
     }
 
     pub fn to_pointer(&self) -> Value {
@@ -234,7 +241,11 @@ impl Span {
 /// escapes for non-printable characters.
 pub fn py_repr_str(s: impl AsRef<str>) -> String {
     let s = s.as_ref();
-    let quote = if s.contains('\'') && !s.contains('"') { '"' } else { '\'' };
+    let quote = if s.contains('\'') && !s.contains('"') {
+        '"'
+    } else {
+        '\''
+    };
     let mut out = String::with_capacity(s.len() + 2);
     out.push(quote);
     for c in s.chars() {
@@ -272,13 +283,29 @@ fn is_py_printable(c: char) -> bool {
     if cp < 0x20 || (0x7f..=0x9f).contains(&cp) || (0xd800..=0xdfff).contains(&cp) {
         return false;
     }
-    let separator_or_space = cp == 0x2028 || cp == 0x2029 || cp == 0x00a0 || cp == 0x1680
-        || (0x2000..=0x200a).contains(&cp) || cp == 0x202f || cp == 0x205f || cp == 0x3000;
-    let format = cp == 0x00ad || (0x0600..=0x0605).contains(&cp) || cp == 0x061c || cp == 0x06dd
-        || cp == 0x070f || cp == 0x08e2 || cp == 0x180e || (0x200b..=0x200f).contains(&cp)
-        || (0x202a..=0x202e).contains(&cp) || (0x2060..=0x2064).contains(&cp)
-        || (0x2066..=0x206f).contains(&cp) || cp == 0xfeff || (0xfff9..=0xfffb).contains(&cp);
-    let private_use = (0xe000..=0xf8ff).contains(&cp) || (0xf0000..=0xffffd).contains(&cp)
+    let separator_or_space = cp == 0x2028
+        || cp == 0x2029
+        || cp == 0x00a0
+        || cp == 0x1680
+        || (0x2000..=0x200a).contains(&cp)
+        || cp == 0x202f
+        || cp == 0x205f
+        || cp == 0x3000;
+    let format = cp == 0x00ad
+        || (0x0600..=0x0605).contains(&cp)
+        || cp == 0x061c
+        || cp == 0x06dd
+        || cp == 0x070f
+        || cp == 0x08e2
+        || cp == 0x180e
+        || (0x200b..=0x200f).contains(&cp)
+        || (0x202a..=0x202e).contains(&cp)
+        || (0x2060..=0x2064).contains(&cp)
+        || (0x2066..=0x206f).contains(&cp)
+        || cp == 0xfeff
+        || (0xfff9..=0xfffb).contains(&cp);
+    let private_use = (0xe000..=0xf8ff).contains(&cp)
+        || (0xf0000..=0xffffd).contains(&cp)
         || (0x100000..=0x10fffd).contains(&cp);
     let nonchar = (0xfdd0..=0xfdef).contains(&cp) || cp == 0xfffe || cp == 0xffff;
     !(separator_or_space || format || private_use || nonchar)
@@ -307,10 +334,7 @@ pub fn py_repr_value(v: &Value) -> String {
         Value::String(s) => py_repr_str(s),
         Value::Array(a) => format!(
             "[{}]",
-            a.iter()
-                .map(py_repr_value)
-                .collect::<Vec<_>>()
-                .join(", ")
+            a.iter().map(py_repr_value).collect::<Vec<_>>().join(", ")
         ),
         Value::Object(m) => format!(
             "{{{}}}",
@@ -466,7 +490,8 @@ mod tests {
 
     #[test]
     fn canonical_is_idempotent() {
-        let v = serde_json::json!({"nested": {"b": 2, "a": 1}, "list": [3, 1, 2], "s": "Stra\u{df}e"});
+        let v =
+            serde_json::json!({"nested": {"b": 2, "a": 1}, "list": [3, 1, 2], "s": "Stra\u{df}e"});
         let once = canonical_json(&v).unwrap();
         let parsed: Value = serde_json::from_slice(&once).unwrap();
         assert_eq!(canonical_json(&parsed).unwrap(), once);

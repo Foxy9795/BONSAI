@@ -56,11 +56,19 @@ pub struct PolicyKey {
 pub type Policy = HashMap<PolicyKey, &'static str>;
 
 const fn key(actor: Actor, event: EventType) -> PolicyKey {
-    PolicyKey { actor, event, discriminator: None }
+    PolicyKey {
+        actor,
+        event,
+        discriminator: None,
+    }
 }
 
 const fn key_disc(actor: Actor, event: EventType, discriminator: &'static str) -> PolicyKey {
-    PolicyKey { actor, event, discriminator: Some(discriminator) }
+    PolicyKey {
+        actor,
+        event,
+        discriminator: Some(discriminator),
+    }
 }
 
 const ALLOW: &str = "allow";
@@ -70,8 +78,18 @@ fn build_default_policy() -> Policy {
     let mut p = Policy::new();
     // root — everything a human can.
     for e in [
-        BeliefAdded, Approval, ProposalDeclined, Edge, ArtifactArrived, FactAdded, FactReplaced, Link,
-        SensitivityMark, TopicCreate, Withdraw, PolicySet,
+        BeliefAdded,
+        Approval,
+        ProposalDeclined,
+        Edge,
+        ArtifactArrived,
+        FactAdded,
+        FactReplaced,
+        Link,
+        SensitivityMark,
+        TopicCreate,
+        Withdraw,
+        PolicySet,
     ] {
         p.insert(key(Root, e), ALLOW);
         p.insert(key(Human, e), ALLOW);
@@ -89,15 +107,42 @@ fn build_default_policy() -> Policy {
     // topic-create is a direct agent write (not gated): the review surface is
     // the notify/prompt, so automation is not blocked by the topic index.
     p.insert(key(Agent, TopicCreate), ALLOW);
-    p.insert(key_disc(Agent, Edge, EdgeRelation::SeeAlso.as_str()), REQUIRE_APPROVAL);
-    p.insert(key_disc(Agent, FactAdded, FactKind::Membership.as_str()), REQUIRE_APPROVAL);
-    p.insert(key_disc(Agent, FactReplaced, FactKind::Membership.as_str()), REQUIRE_APPROVAL);
-    p.insert(key_disc(Agent, FactAdded, FactKind::Track.as_str()), REQUIRE_APPROVAL);
-    p.insert(key_disc(Agent, FactReplaced, FactKind::Track.as_str()), REQUIRE_APPROVAL);
-    p.insert(key_disc(Agent, FactAdded, FactKind::Value.as_str()), REQUIRE_APPROVAL);
-    p.insert(key_disc(Agent, FactReplaced, FactKind::Value.as_str()), REQUIRE_APPROVAL);
-    p.insert(key_disc(Agent, FactAdded, FactKind::Choice.as_str()), REQUIRE_APPROVAL);
-    p.insert(key_disc(Agent, FactReplaced, FactKind::Choice.as_str()), REQUIRE_APPROVAL);
+    p.insert(
+        key_disc(Agent, Edge, EdgeRelation::SeeAlso.as_str()),
+        REQUIRE_APPROVAL,
+    );
+    p.insert(
+        key_disc(Agent, FactAdded, FactKind::Membership.as_str()),
+        REQUIRE_APPROVAL,
+    );
+    p.insert(
+        key_disc(Agent, FactReplaced, FactKind::Membership.as_str()),
+        REQUIRE_APPROVAL,
+    );
+    p.insert(
+        key_disc(Agent, FactAdded, FactKind::Track.as_str()),
+        REQUIRE_APPROVAL,
+    );
+    p.insert(
+        key_disc(Agent, FactReplaced, FactKind::Track.as_str()),
+        REQUIRE_APPROVAL,
+    );
+    p.insert(
+        key_disc(Agent, FactAdded, FactKind::Value.as_str()),
+        REQUIRE_APPROVAL,
+    );
+    p.insert(
+        key_disc(Agent, FactReplaced, FactKind::Value.as_str()),
+        REQUIRE_APPROVAL,
+    );
+    p.insert(
+        key_disc(Agent, FactAdded, FactKind::Choice.as_str()),
+        REQUIRE_APPROVAL,
+    );
+    p.insert(
+        key_disc(Agent, FactReplaced, FactKind::Choice.as_str()),
+        REQUIRE_APPROVAL,
+    );
     p.insert(key(Agent, PolicySet), REQUIRE_APPROVAL);
     p
 }
@@ -111,7 +156,11 @@ pub const RELAXABLE_KEYS: [PolicyKey; 13] = [
     key_disc(Agent, EventType::Edge, EdgeRelation::SeeAlso.as_str()),
     key_disc(Agent, EventType::Edge, EdgeRelation::Subtopic.as_str()),
     key_disc(Agent, EventType::FactAdded, FactKind::Membership.as_str()),
-    key_disc(Agent, EventType::FactReplaced, FactKind::Membership.as_str()),
+    key_disc(
+        Agent,
+        EventType::FactReplaced,
+        FactKind::Membership.as_str(),
+    ),
     key_disc(Agent, EventType::FactAdded, FactKind::Track.as_str()),
     key_disc(Agent, EventType::FactReplaced, FactKind::Track.as_str()),
     key_disc(Agent, EventType::FactAdded, FactKind::Value.as_str()),
@@ -168,11 +217,6 @@ pub fn policy_decision(
 }
 
 /// The consumer-facing predicate for a caller that wants a yes/no answer.
-pub fn may_write(
-    policy: &Policy,
-    actor: &str,
-    type_: &str,
-    relation: Option<&str>,
-) -> bool {
+pub fn may_write(policy: &Policy, actor: &str, type_: &str, relation: Option<&str>) -> bool {
     policy_decision(policy, actor, type_, relation) == Some(ALLOW)
 }

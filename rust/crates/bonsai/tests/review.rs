@@ -11,7 +11,8 @@ static COUNTER: AtomicU32 = AtomicU32::new(0);
 
 fn temp_trunk() -> PathBuf {
     let n = COUNTER.fetch_add(1, Ordering::SeqCst);
-    let base = std::env::temp_dir().join(format!("bonsai-review-test-{}-{}", std::process::id(), n));
+    let base =
+        std::env::temp_dir().join(format!("bonsai-review-test-{}-{}", std::process::id(), n));
     let _ = fs::remove_dir_all(&base);
     let store = base.join("store");
     let cfg = base.join("cfg");
@@ -79,7 +80,13 @@ fn review_approves_and_declines() {
         // The agent write is refused (approval-required) and recorded as a proposal.
         assert_eq!(code, 1, "{err}");
     }
-    assert_eq!(queue_json(&cfg, false)["proposals"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        queue_json(&cfg, false)["proposals"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
 
     // Review: approve the first, decline the second.
     let (code, out, err) = run(
@@ -94,7 +101,13 @@ fn review_approves_and_declines() {
     );
 
     // The default queue is clear; --all shows one approved and one declined.
-    assert_eq!(queue_json(&cfg, false)["proposals"].as_array().unwrap().len(), 0);
+    assert_eq!(
+        queue_json(&cfg, false)["proposals"]
+            .as_array()
+            .unwrap()
+            .len(),
+        0
+    );
     let all = queue_json(&cfg, true);
     let rows = all["proposals"].as_array().unwrap();
     assert_eq!(rows.len(), 2);
@@ -120,7 +133,11 @@ fn queue_json_excerpts_the_proposed_text() {
     // A multi-line body with tabs and runs of spaces: collapsed to one line,
     // then capped at 160 characters.
     let body = cfg.parent().unwrap().join("long-note.md");
-    fs::write(&body, format!("first\n\n\tsecond   third {}\n", "word ".repeat(50))).unwrap();
+    fs::write(
+        &body,
+        format!("first\n\n\tsecond   third {}\n", "word ".repeat(50)),
+    )
+    .unwrap();
     let (code, _, err) = run(
         &cfg,
         &[
@@ -149,7 +166,10 @@ fn queue_json_excerpts_the_proposed_text() {
         .expect("belief proposal");
     let claim_excerpt = belief["excerpt"].as_str().unwrap();
     assert_eq!(claim_excerpt, claim);
-    assert!(!claim_excerpt.ends_with('…'), "a short excerpt is not marked cut");
+    assert!(
+        !claim_excerpt.ends_with('…'),
+        "a short excerpt is not marked cut"
+    );
 
     let note = proposals
         .iter()
@@ -157,10 +177,22 @@ fn queue_json_excerpts_the_proposed_text() {
         .expect("artifact proposal");
     let excerpt = note["excerpt"].as_str().unwrap();
     assert_eq!(excerpt.chars().count(), 160, "excerpt cap: {excerpt:?}");
-    assert!(excerpt.ends_with('…'), "a cut excerpt is marked: {excerpt:?}");
-    assert!(excerpt.starts_with("first second third word"), "collapsed: {excerpt:?}");
-    assert!(!excerpt.contains('\n') && !excerpt.contains('\t'), "one line: {excerpt:?}");
-    assert!(!excerpt.contains("  "), "runs of spaces collapsed: {excerpt:?}");
+    assert!(
+        excerpt.ends_with('…'),
+        "a cut excerpt is marked: {excerpt:?}"
+    );
+    assert!(
+        excerpt.starts_with("first second third word"),
+        "collapsed: {excerpt:?}"
+    );
+    assert!(
+        !excerpt.contains('\n') && !excerpt.contains('\t'),
+        "one line: {excerpt:?}"
+    );
+    assert!(
+        !excerpt.contains("  "),
+        "runs of spaces collapsed: {excerpt:?}"
+    );
 }
 
 /// A source that is not UTF-8 has no text to preview; the dialog must not be
@@ -175,9 +207,18 @@ fn queue_json_excerpts_a_binary_artifact_as_its_size() {
     let (code, _, err) = run(
         &cfg,
         &[
-            "--trunk", "t1", "--author", "agent", "arrive",
-            "--kind", "source", "--uri", "test/scan.pdf",
-            "--mime", "application/pdf", body.to_str().unwrap(),
+            "--trunk",
+            "t1",
+            "--author",
+            "agent",
+            "arrive",
+            "--kind",
+            "source",
+            "--uri",
+            "test/scan.pdf",
+            "--mime",
+            "application/pdf",
+            body.to_str().unwrap(),
         ],
         None,
     );
@@ -196,7 +237,11 @@ fn queue_json_excerpts_a_binary_artifact_as_its_size() {
 fn decline_requires_human_and_rejects_bad_targets() {
     let cfg = temp_trunk();
 
-    let (code, _, _) = run(&cfg, &["--trunk", "t1", "--author", "agent", "believe", "x"], None);
+    let (code, _, _) = run(
+        &cfg,
+        &["--trunk", "t1", "--author", "agent", "believe", "x"],
+        None,
+    );
     // Refused (proposal recorded) → exit 1.
     assert_eq!(code, 1);
     let proposal = queue_json(&cfg, false)["proposals"][0]["proposal"]
@@ -211,7 +256,10 @@ fn decline_requires_human_and_rejects_bad_targets() {
         None,
     );
     assert_eq!(code, 2, "agent decline should be a usage error");
-    assert!(err.contains("decline requires --author human or root"), "{err}");
+    assert!(
+        err.contains("decline requires --author human or root"),
+        "{err}"
+    );
 
     // A human declines; a second decline is refused.
     let (code, _, err) = run(
@@ -293,7 +341,11 @@ fn review_topics_defaults_to_live_and_all_includes_withdrawn() {
 
     // Two agent topics land directly (topic-create is not gated).
     for id in ["live-topic", "dead-topic"] {
-        let (code, _, err) = run(&cfg, &["--trunk", "t1", "--author", "agent", "topic", id], None);
+        let (code, _, err) = run(
+            &cfg,
+            &["--trunk", "t1", "--author", "agent", "topic", id],
+            None,
+        );
         assert_eq!(code, 0, "agent topic-create should land directly: {err}");
     }
 
@@ -307,7 +359,9 @@ fn review_topics_defaults_to_live_and_all_includes_withdrawn() {
         .to_string();
     let (code, _, err) = run(
         &cfg,
-        &["--trunk", "t1", "--author", "human", "withdraw", &dead_hash, "--reason", "replaced"],
+        &[
+            "--trunk", "t1", "--author", "human", "withdraw", &dead_hash, "--reason", "replaced",
+        ],
         None,
     );
     assert_eq!(code, 0, "withdraw failed: {err}");
@@ -315,29 +369,52 @@ fn review_topics_defaults_to_live_and_all_includes_withdrawn() {
     // Default: live only.
     let (code, out, err) = run(&cfg, &["--trunk", "t1", "review-topics"], None);
     assert_eq!(code, 0, "{err}");
-    assert!(out.contains("live-topic"), "default should show the live topic: {out}");
-    assert!(!out.contains("dead-topic"), "default should hide the withdrawn topic: {out}");
+    assert!(
+        out.contains("live-topic"),
+        "default should show the live topic: {out}"
+    );
+    assert!(
+        !out.contains("dead-topic"),
+        "default should hide the withdrawn topic: {out}"
+    );
 
     // --all: both.
     let (code, out, err) = run(&cfg, &["--trunk", "t1", "review-topics", "--all"], None);
     assert_eq!(code, 0, "{err}");
     assert!(out.contains("live-topic"), "{out}");
-    assert!(out.contains("dead-topic"), "--all should include withdrawn: {out}");
+    assert!(
+        out.contains("dead-topic"),
+        "--all should include withdrawn: {out}"
+    );
 
     // --json honours the same default.
     let (code, out, _) = run(&cfg, &["--trunk", "t1", "review-topics", "--json"], None);
     assert_eq!(code, 0);
     let v: serde_json::Value = serde_json::from_str(out.trim()).unwrap();
-    let ids: Vec<&str> = v["topics"].as_array().unwrap().iter().filter_map(|t| t["id"].as_str()).collect();
+    let ids: Vec<&str> = v["topics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t["id"].as_str())
+        .collect();
     assert_eq!(ids, vec!["live-topic"]);
     // The TUI withdraws by the topic-create event hash, so the JSON must carry it.
     assert_eq!(v["topics"][0]["hash"].as_str().unwrap().len(), 64);
     assert_eq!(v["topics"][0]["members"].as_u64().unwrap(), 0);
 
-    let (code, out, _) = run(&cfg, &["--trunk", "t1", "review-topics", "--all", "--json"], None);
+    let (code, out, _) = run(
+        &cfg,
+        &["--trunk", "t1", "review-topics", "--all", "--json"],
+        None,
+    );
     assert_eq!(code, 0);
     let v: serde_json::Value = serde_json::from_str(out.trim()).unwrap();
-    let ids: Vec<&str> = v["topics"].as_array().unwrap().iter().filter_map(|t| t["id"].as_str()).collect();
+    let ids: Vec<&str> = v["topics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t["id"].as_str())
+        .collect();
     assert_eq!(ids, vec!["live-topic", "dead-topic"]);
 
     // Withdraw the last live topic: the default view is now empty but there is
@@ -349,7 +426,13 @@ fn review_topics_defaults_to_live_and_all_includes_withdrawn() {
         .and_then(|l| l.split_whitespace().nth(3))
         .expect("live-topic's topic-create event")
         .to_string();
-    let (code, _, err) = run(&cfg, &["--trunk", "t1", "--author", "human", "withdraw", &live_hash, "--reason", "replaced"], None);
+    let (code, _, err) = run(
+        &cfg,
+        &[
+            "--trunk", "t1", "--author", "human", "withdraw", &live_hash, "--reason", "replaced",
+        ],
+        None,
+    );
     assert_eq!(code, 0, "{err}");
 
     let (code, out, _) = run(&cfg, &["--trunk", "t1", "review-topics"], None);

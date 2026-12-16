@@ -16,6 +16,4 @@ pub mod kgraph;
 pub mod schema;
 pub mod stale;
 
-pub use fold::{
-    fold, Artifact, Belief, Fact, Fold, Link, Provenance, Scar, Topic,
-};
+pub use fold::{fold, Artifact, Belief, Fact, Fold, Link, Provenance, Scar, Topic};

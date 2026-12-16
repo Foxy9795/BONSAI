@@ -23,7 +23,10 @@ use crate::fold::{Fact, Fold};
 /// facts are watcher state. Align on the allow-list the other views use
 /// (`query.rs`) rather than a deny-list, so a future plumbing kind stays hidden.
 fn is_user_fact(kind: FactKind) -> bool {
-    matches!(kind, FactKind::Value | FactKind::Choice | FactKind::Decision)
+    matches!(
+        kind,
+        FactKind::Value | FactKind::Choice | FactKind::Decision
+    )
 }
 
 fn short(value: &str, full: bool) -> String {
@@ -79,11 +82,7 @@ fn resolve_item(folded: &Fold, fact_ids: &HashMap<String, String>, item: &str) -
 }
 
 /// An evidence-link claim (a belief digest or a fact claim id) as a node id.
-fn resolve_claim(
-    folded: &Fold,
-    fact_ids: &HashMap<String, String>,
-    claim: &str,
-) -> Option<String> {
+fn resolve_claim(folded: &Fold, fact_ids: &HashMap<String, String>, claim: &str) -> Option<String> {
     if folded.beliefs.contains_key(claim) {
         return Some(belief_node_id(claim));
     }
@@ -414,7 +413,8 @@ pub fn topic_graph(folded: &Fold, full: bool) -> Value {
             Some(name) if !name.is_empty() => name.to_string(),
             _ => short(topic_id, full),
         };
-        let (artifacts, beliefs, facts) = members.get(topic_id.as_str()).copied().unwrap_or((0, 0, 0));
+        let (artifacts, beliefs, facts) =
+            members.get(topic_id.as_str()).copied().unwrap_or((0, 0, 0));
         let id = topic_node_id(topic_id);
         nodes.insert(
             id.clone(),
@@ -527,7 +527,8 @@ pub fn local_graph(graph: &Value, focus: &str, hops: u64) -> Option<Value> {
         .filter(|edge| {
             let source = edge.get("source").and_then(Value::as_str);
             let target = edge.get("target").and_then(Value::as_str);
-            source.is_some_and(|s| reached.contains(s)) && target.is_some_and(|t| reached.contains(t))
+            source.is_some_and(|s| reached.contains(s))
+                && target.is_some_and(|t| reached.contains(t))
         })
         .collect();
 
@@ -641,9 +642,10 @@ mod tests {
                 reason_text: None,
             },
         );
-        folded
-            .membership
-            .insert("t1".into(), [art.clone(), bel.clone()].into_iter().collect());
+        folded.membership.insert(
+            "t1".into(),
+            [art.clone(), bel.clone()].into_iter().collect(),
+        );
         // A membership fact is internal plumbing: filed edges come from it, but
         // it must not surface as a fact node of its own.
         folded.facts.insert(
@@ -1075,7 +1077,10 @@ mod tests {
             .collect();
         let mut sorted_edges = edges.clone();
         sorted_edges.sort();
-        assert_eq!(edges, sorted_edges, "edges must be sorted by (kind, source, target)");
+        assert_eq!(
+            edges, sorted_edges,
+            "edges must be sorted by (kind, source, target)"
+        );
 
         let kinds: Vec<&str> = edges.iter().map(|(kind, _, _)| *kind).collect();
         assert!(kinds.contains(&"see_also"), "see_also edge present");

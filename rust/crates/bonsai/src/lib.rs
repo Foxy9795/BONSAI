@@ -402,10 +402,8 @@ impl Contract {
             uri.to_string()
         } else {
             let suffix = format!("/{uri}");
-            let matches: Vec<&String> = candidates
-                .iter()
-                .filter(|u| u.ends_with(&suffix))
-                .collect();
+            let matches: Vec<&String> =
+                candidates.iter().filter(|u| u.ends_with(&suffix)).collect();
             match matches.len() {
                 1 => matches[0].clone(),
                 0 => return Err(format!("no recorded source matches {uri:?}")),

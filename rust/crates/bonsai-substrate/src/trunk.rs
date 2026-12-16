@@ -35,7 +35,9 @@ pub fn valid_root_label(label: &str) -> bool {
 }
 
 fn home() -> PathBuf {
-    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default()
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default()
 }
 
 pub fn default_config_path() -> PathBuf {
@@ -48,7 +50,11 @@ pub fn default_config_path() -> PathBuf {
 pub fn default_store_path(name: &str) -> PathBuf {
     match std::env::var_os("XDG_DATA_HOME") {
         Some(base) => PathBuf::from(base).join("bonsai").join(name),
-        None => home().join(".local").join("share").join("bonsai").join(name),
+        None => home()
+            .join(".local")
+            .join("share")
+            .join("bonsai")
+            .join(name),
     }
 }
 
@@ -83,14 +89,28 @@ impl TrunkRegistry {
     pub fn load(path: Option<PathBuf>) -> Result<TrunkRegistry, TrunkError> {
         let path = path.unwrap_or_else(default_config_path);
         if !path.exists() {
-            return Ok(TrunkRegistry { path, ..Default::default() });
+            return Ok(TrunkRegistry {
+                path,
+                ..Default::default()
+            });
         }
-        let text = std::fs::read_to_string(&path)
-            .map_err(|e| TrunkError(format!("cannot read the trunk registry {}: {e}", path.display())))?;
-        let data: Value =
-            serde_json::from_str(&text).map_err(|e| TrunkError(format!("cannot read the trunk registry {}: {e}", path.display())))?;
+        let text = std::fs::read_to_string(&path).map_err(|e| {
+            TrunkError(format!(
+                "cannot read the trunk registry {}: {e}",
+                path.display()
+            ))
+        })?;
+        let data: Value = serde_json::from_str(&text).map_err(|e| {
+            TrunkError(format!(
+                "cannot read the trunk registry {}: {e}",
+                path.display()
+            ))
+        })?;
         if !data.is_object() {
-            return Err(TrunkError(format!("the trunk registry {} is not a JSON object", path.display())));
+            return Err(TrunkError(format!(
+                "the trunk registry {} is not a JSON object",
+                path.display()
+            )));
         }
         let mut trunks = BTreeMap::new();
         match data.get("trunks") {
@@ -98,16 +118,25 @@ impl TrunkRegistry {
             Some(Value::Object(raw)) => {
                 for (name, value) in raw {
                     let Some(value) = value.as_str() else {
-                        return Err(TrunkError(format!("the trunk registry {} has a malformed entry {name:?}: {value:?}", path.display())));
+                        return Err(TrunkError(format!(
+                            "the trunk registry {} has a malformed entry {name:?}: {value:?}",
+                            path.display()
+                        )));
                     };
                     if value.is_empty() {
-                        return Err(TrunkError(format!("the trunk registry {} has a malformed entry {name:?}: {value:?}", path.display())));
+                        return Err(TrunkError(format!(
+                            "the trunk registry {} has a malformed entry {name:?}: {value:?}",
+                            path.display()
+                        )));
                     }
                     trunks.insert(name.clone(), PathBuf::from(expanduser(value)));
                 }
             }
             Some(_) => {
-                return Err(TrunkError(format!("the trunk registry {} has a malformed 'trunks' (expected an object)", path.display())));
+                return Err(TrunkError(format!(
+                    "the trunk registry {} has a malformed 'trunks' (expected an object)",
+                    path.display()
+                )));
             }
         }
         let mut roots = BTreeMap::new();
@@ -116,7 +145,10 @@ impl TrunkRegistry {
             Some(Value::Object(raw_roots)) => {
                 for (trunk_name, mapping) in raw_roots {
                     let Some(mapping) = mapping.as_object() else {
-                        return Err(TrunkError(format!("the trunk registry {} has a malformed roots entry {trunk_name:?}", path.display())));
+                        return Err(TrunkError(format!(
+                            "the trunk registry {} has a malformed roots entry {trunk_name:?}",
+                            path.display()
+                        )));
                     };
                     let mut labels = BTreeMap::new();
                     for (label, value) in mapping {
@@ -132,10 +164,16 @@ impl TrunkRegistry {
                 }
             }
             Some(_) => {
-                return Err(TrunkError(format!("the trunk registry {} has a malformed 'roots' (expected an object)", path.display())));
+                return Err(TrunkError(format!(
+                    "the trunk registry {} has a malformed 'roots' (expected an object)",
+                    path.display()
+                )));
             }
         }
-        let current = data.get("current").and_then(Value::as_str).map(str::to_string);
+        let current = data
+            .get("current")
+            .and_then(Value::as_str)
+            .map(str::to_string);
         let mut watch = BTreeMap::new();
         match data.get("watch") {
             None | Some(Value::Null) => {}
@@ -189,7 +227,10 @@ impl TrunkRegistry {
                 }
             }
             Some(_) => {
-                return Err(TrunkError(format!("the trunk registry {} has a malformed 'watch' (expected an object)", path.display())));
+                return Err(TrunkError(format!(
+                    "the trunk registry {} has a malformed 'watch' (expected an object)",
+                    path.display()
+                )));
             }
         }
         let mut mirror = BTreeMap::new();
@@ -207,10 +248,20 @@ impl TrunkRegistry {
                 }
             }
             Some(_) => {
-                return Err(TrunkError(format!("the trunk registry {} has a malformed 'mirror' (expected an object)", path.display())));
+                return Err(TrunkError(format!(
+                    "the trunk registry {} has a malformed 'mirror' (expected an object)",
+                    path.display()
+                )));
             }
         }
-        Ok(TrunkRegistry { path, current, trunks, roots, watch, mirror })
+        Ok(TrunkRegistry {
+            path,
+            current,
+            trunks,
+            roots,
+            watch,
+            mirror,
+        })
     }
 
     pub fn save(&self) -> Result<(), TrunkError> {
@@ -231,12 +282,23 @@ impl TrunkRegistry {
             let mut rows = Vec::new();
             for rule in rules {
                 let mut row = serde_json::Map::new();
-                row.insert("path".into(), Value::String(rule.path.display().to_string()));
+                row.insert(
+                    "path".into(),
+                    Value::String(rule.path.display().to_string()),
+                );
                 if !rule.include.is_empty() {
-                    row.insert("include".into(), serde_json::to_value(&rule.include).map_err(|e| TrunkError(e.to_string()))?);
+                    row.insert(
+                        "include".into(),
+                        serde_json::to_value(&rule.include)
+                            .map_err(|e| TrunkError(e.to_string()))?,
+                    );
                 }
                 if !rule.exclude.is_empty() {
-                    row.insert("exclude".into(), serde_json::to_value(&rule.exclude).map_err(|e| TrunkError(e.to_string()))?);
+                    row.insert(
+                        "exclude".into(),
+                        serde_json::to_value(&rule.exclude)
+                            .map_err(|e| TrunkError(e.to_string()))?,
+                    );
                 }
                 if let Some(k) = &rule.kind {
                     row.insert("kind".into(), Value::String(k.clone()));
@@ -262,8 +324,12 @@ impl TrunkRegistry {
             std::fs::create_dir_all(parent)
                 .map_err(|e| TrunkError(format!("cannot create {}: {e}", parent.display())))?;
         }
-        std::fs::write(&self.path, text)
-            .map_err(|e| TrunkError(format!("cannot write the trunk registry {}: {e}", self.path.display())))
+        std::fs::write(&self.path, text).map_err(|e| {
+            TrunkError(format!(
+                "cannot write the trunk registry {}: {e}",
+                self.path.display()
+            ))
+        })
     }
 
     pub fn get(&self, name: &str) -> Option<&PathBuf> {

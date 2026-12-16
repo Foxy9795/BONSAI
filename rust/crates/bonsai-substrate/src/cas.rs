@@ -104,7 +104,9 @@ pub struct Cas {
 
 impl Cas {
     pub fn local(root: impl AsRef<Path>) -> Cas {
-        Cas { backend: LocalBackend::new(root.as_ref().to_path_buf()) }
+        Cas {
+            backend: LocalBackend::new(root.as_ref().to_path_buf()),
+        }
     }
 
     /// Store ``data`` under its own sha256; return the digest.
@@ -134,7 +136,12 @@ impl Cas {
     }
 
     /// The exact ``blob[offset .. offset + length]`` sub-slice, bounds-checked.
-    pub fn read_span(&self, digest: &str, offset: usize, length: usize) -> Result<Vec<u8>, CasError> {
+    pub fn read_span(
+        &self,
+        digest: &str,
+        offset: usize,
+        length: usize,
+    ) -> Result<Vec<u8>, CasError> {
         let blob = self.get(digest)?;
         if offset > blob.len() || length > blob.len() - offset {
             return Err(CasError::OutOfRange);
@@ -168,8 +175,14 @@ mod tests {
         assert!(cas.has(&digest));
         assert_eq!(cas.read_span(&digest, 0, 5).unwrap(), b"hello");
         assert_eq!(cas.read_span(&digest, 0, 11).unwrap(), b"hello world");
-        assert!(matches!(cas.read_span(&digest, 0, 12), Err(CasError::OutOfRange)));
-        assert!(matches!(cas.get("not-a-digest"), Err(CasError::InvalidDigest)));
+        assert!(matches!(
+            cas.read_span(&digest, 0, 12),
+            Err(CasError::OutOfRange)
+        ));
+        assert!(matches!(
+            cas.get("not-a-digest"),
+            Err(CasError::InvalidDigest)
+        ));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

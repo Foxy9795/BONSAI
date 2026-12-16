@@ -38,11 +38,8 @@ impl Rig {
     fn new() -> Rig {
         static COUNTER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         let n = COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        let base = std::env::temp_dir().join(format!(
-            "bonsai-watch-test-{}-{}",
-            std::process::id(),
-            n
-        ));
+        let base =
+            std::env::temp_dir().join(format!("bonsai-watch-test-{}-{}", std::process::id(), n));
         let _ = fs::remove_dir_all(&base);
         let store = base.join("store");
         let vault = base.join("vault");
@@ -59,7 +56,13 @@ impl Rig {
         });
         fs::write(&registry_path, registry.to_string()).unwrap();
         let registry = TrunkRegistry::load(Some(registry_path)).unwrap();
-        Rig { base, store, vault, mirror, registry }
+        Rig {
+            base,
+            store,
+            vault,
+            mirror,
+            registry,
+        }
     }
 
     fn contract(&self) -> Contract {
@@ -146,11 +149,20 @@ fn frontmatter_and_junk() {
     use bonsai::ops::{frontmatter_scalar, is_junk_rel};
     let text = "---\nbonsai: true\nbonsai-trunk: projects\ntitle: \"My note\"\n---\n\nbody\n";
     assert_eq!(frontmatter_scalar(text, "bonsai"), Some("true".to_string()));
-    assert_eq!(frontmatter_scalar(text, "bonsai-trunk"), Some("projects".to_string()));
-    assert_eq!(frontmatter_scalar(text, "title"), Some("My note".to_string()));
+    assert_eq!(
+        frontmatter_scalar(text, "bonsai-trunk"),
+        Some("projects".to_string())
+    );
+    assert_eq!(
+        frontmatter_scalar(text, "title"),
+        Some("My note".to_string())
+    );
     assert_eq!(frontmatter_scalar(text, "absent"), None);
     assert_eq!(frontmatter_scalar("no frontmatter", "bonsai"), None);
-    assert_eq!(frontmatter_scalar("---\nbonsai: false\n---\n", "bonsai"), Some("false".to_string()));
+    assert_eq!(
+        frontmatter_scalar("---\nbonsai: false\n---\n", "bonsai"),
+        Some("false".to_string())
+    );
 
     assert!(is_junk_rel(".obsidian/plugins/x.json"));
     assert!(is_junk_rel("notes/.sync-conflict-20261129-a.md"));
@@ -187,14 +199,18 @@ fn selection_tracks_arrives_and_deselects() {
     // Idempotent: a second pass writes nothing.
     let lines2 = rig.pass();
     assert!(
-        !lines2.iter().any(|l| l.contains("tracked") || l.contains("arrived")),
+        !lines2
+            .iter()
+            .any(|l| l.contains("tracked") || l.contains("arrived")),
         "second pass must be quiet: {lines2:?}"
     );
 
     // Deselect: flipping keep.md to false stops mirroring and reports.
     rig.write("keep.md", "---\nbonsai: false\n---\n\nkept note body v2\n");
     let lines3 = rig.pass();
-    assert!(lines3.iter().any(|l| l.contains("deselected vault/keep.md")));
+    assert!(lines3
+        .iter()
+        .any(|l| l.contains("deselected vault/keep.md")));
     let c = rig.contract();
     let folded = c.fold(None);
     let digest = folded
@@ -231,7 +247,10 @@ fn opt_in_beats_folder_exclude_but_exclude_wins() {
     rig.write("loose.md", &fm("opted in outside the glob\n"));
     rig.write("docs/in.md", "included by the folder rule\n");
     rig.write("docs/internal/secret-ish.md", "excluded dir\n");
-    rig.write("docs/internal/opted.md", &fm("opt-in inside an excluded dir\n"));
+    rig.write(
+        "docs/internal/opted.md",
+        &fm("opt-in inside an excluded dir\n"),
+    );
     rig.pass();
 
     let tracked = rig.track_facts();
@@ -262,12 +281,27 @@ fn secret_scan_skips_and_reports() {
 fn mirror_tree_is_complete_and_idempotent() {
     let rig = Rig::new();
     let mut c = rig.contract();
-    must_append(&mut c, serde_json::json!({"type": "topic-create", "payload": {"id": "_root", "name": "Root"}}));
-    must_append(&mut c, serde_json::json!({"type": "topic-create", "payload": {"id": "jobs", "name": "Jobs"}}));
-    must_append(&mut c, serde_json::json!({"type": "edge", "payload": {"from": "_root", "to": "jobs", "relation": "subtopic"}}));
+    must_append(
+        &mut c,
+        serde_json::json!({"type": "topic-create", "payload": {"id": "_root", "name": "Root"}}),
+    );
+    must_append(
+        &mut c,
+        serde_json::json!({"type": "topic-create", "payload": {"id": "jobs", "name": "Jobs"}}),
+    );
+    must_append(
+        &mut c,
+        serde_json::json!({"type": "edge", "payload": {"from": "_root", "to": "jobs", "relation": "subtopic"}}),
+    );
     let schema_digest = c.put(b"# Trunk\n\n## Purpose\nTesting.\n");
-    must_append(&mut c, serde_json::json!({"type": "artifact-arrived", "payload": {"sha256": schema_digest, "kind": "schema", "source_uri": "schema/root.md"}}));
-    must_append(&mut c, serde_json::json!({"type": "fact-added", "payload": {"claim": membership_key("_root", &schema_digest), "kind": "membership", "value": schema_digest}}));
+    must_append(
+        &mut c,
+        serde_json::json!({"type": "artifact-arrived", "payload": {"sha256": schema_digest, "kind": "schema", "source_uri": "schema/root.md"}}),
+    );
+    must_append(
+        &mut c,
+        serde_json::json!({"type": "fact-added", "payload": {"claim": membership_key("_root", &schema_digest), "kind": "membership", "value": schema_digest}}),
+    );
 
     rig.write("note-a.md", &fm("body of a\n"));
     rig.pass();
@@ -328,7 +362,10 @@ fn withdrawn_note_leaves_the_mirror_but_not_the_moc() {
         .clone();
     // Withdraw takes the arrival's event hash (the digest is the blob's).
     let event_hash = c.log().event_at(artifact.seq).unwrap().hash;
-    must_append(&mut c, serde_json::json!({"type": "withdraw", "payload": {"target": event_hash, "reason": "false"}}));
+    must_append(
+        &mut c,
+        serde_json::json!({"type": "withdraw", "payload": {"target": event_hash, "reason": "false"}}),
+    );
 
     export(&rig.store, "t1", &rig.mirror).unwrap();
     assert!(!rig.mirror.join("notes/gone.md").exists());
@@ -387,9 +424,15 @@ fn marker_and_map_opt_in() {
         "---\nbonsai-mirror: true\nbonsai: true\n---\n\ncopied mirror content\n",
     );
     // The single-line map form opts in.
-    rig.write("mapped.md", "---\nbonsai: {trunk: t1}\n---\n\nmapped note\n");
+    rig.write(
+        "mapped.md",
+        "---\nbonsai: {trunk: t1}\n---\n\nmapped note\n",
+    );
     // A multi-line map is not recognized (documented v1 limitation).
-    rig.write("multiline.md", "---\nbonsai:\n  trunk: t1\n---\n\nmultiline\n");
+    rig.write(
+        "multiline.md",
+        "---\nbonsai:\n  trunk: t1\n---\n\nmultiline\n",
+    );
     rig.pass();
     let tracked = rig.track_facts();
     // The marker excludes; the folder rule still selects the two table notes.

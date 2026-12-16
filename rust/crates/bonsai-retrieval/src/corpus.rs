@@ -34,7 +34,13 @@ pub const TYPES: [&str; 4] = ["belief", "artifact", "fact", "topic"];
 
 /// Field precedence for a tie between fields.
 pub const FIELD_ORDER: [&str; 7] = [
-    "prose", "source_uri", "claim", "value", "reasonText", "name", "id",
+    "prose",
+    "source_uri",
+    "claim",
+    "value",
+    "reasonText",
+    "name",
+    "id",
 ];
 
 /// One rankable record: its identity, its text, and its size.
@@ -66,10 +72,16 @@ pub struct Posting {
 }
 
 /// Combine ``only`` and ``kinds``; a kind filter implies artifacts only.
-pub fn resolve_scope(only: Option<&HashSet<&str>>, kinds: Option<&HashSet<&str>>) -> HashSet<&'static str> {
+pub fn resolve_scope(
+    only: Option<&HashSet<&str>>,
+    kinds: Option<&HashSet<&str>>,
+) -> HashSet<&'static str> {
     let mut wanted: HashSet<&'static str> = match only {
         None => TYPES.iter().copied().collect(),
-        Some(only) => only.iter().filter_map(|s| TYPES.iter().find(|t| *t == s).copied()).collect(),
+        Some(only) => only
+            .iter()
+            .filter_map(|s| TYPES.iter().find(|t| *t == s).copied())
+            .collect(),
     };
     if kinds.is_some() {
         // A kind filter implies artifacts only. The reference raises when
@@ -114,7 +126,11 @@ where
     if wanted.contains("artifact") {
         for (digest, artifact) in &folded.artifacts {
             if let Some(kinds) = kinds {
-                if artifact.kind.map(|k| !kinds.contains(k.as_str())).unwrap_or(true) {
+                if artifact
+                    .kind
+                    .map(|k| !kinds.contains(k.as_str()))
+                    .unwrap_or(true)
+                {
                     continue;
                 }
             }
@@ -167,7 +183,10 @@ where
     if wanted.contains("topic") {
         let mut extra_names: HashMap<String, Vec<String>> = HashMap::new();
         for (name, topic_id) in &folded.names {
-            extra_names.entry(topic_id.clone()).or_default().push(name.clone());
+            extra_names
+                .entry(topic_id.clone())
+                .or_default()
+                .push(name.clone());
         }
         for (topic_id, topic) in &folded.topics {
             let mut chunks: Vec<String> = Vec::new();
@@ -190,7 +209,9 @@ where
                 r#type: "topic",
                 key: topic_id.clone(),
                 seq: 0,
-                fields: [("id", vec![topic_id.clone()]), ("name", chunks)].into_iter().collect(),
+                fields: [("id", vec![topic_id.clone()]), ("name", chunks)]
+                    .into_iter()
+                    .collect(),
                 size: 0,
             });
         }

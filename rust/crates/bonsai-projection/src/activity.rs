@@ -186,10 +186,12 @@ pub fn recent_activity(log: &Log, folded: &Fold, opts: &ActivityOpts) -> Result<
         .values()
         .filter(|acc| match acc.item_type {
             "withdraw" | "authority" => true,
-            _ => selected.item_types.contains(acc.item_type)
-                || bucket_of(acc.item_type, &acc.payload)
-                    .map(|b| selected.buckets.contains(&b))
-                    .unwrap_or(false),
+            _ => {
+                selected.item_types.contains(acc.item_type)
+                    || bucket_of(acc.item_type, &acc.payload)
+                        .map(|b| selected.buckets.contains(&b))
+                        .unwrap_or(false)
+            }
         })
         .map(|acc| item_json(log, folded, acc))
         .collect();
@@ -279,7 +281,7 @@ fn selected_types(types: &[String]) -> Result<TypeSelection, String> {
             other => {
                 return Err(format!(
                     "unknown type {other:?}; use artifact, topic, belief, fact, edge, link, relation"
-                ))
+                ));
             }
         }
     }

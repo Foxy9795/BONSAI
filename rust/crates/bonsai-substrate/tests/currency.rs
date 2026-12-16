@@ -30,7 +30,9 @@ fn open(name: &str) -> (Log, Cas) {
 fn accept(r: AppendResult) -> String {
     match r {
         AppendResult::Accept(a) => a.event.hash,
-        AppendResult::Reject(rej) => panic!("expected accept, got {:?}: {:?}", rej.reason, rej.detail),
+        AppendResult::Reject(rej) => {
+            panic!("expected accept, got {:?}: {:?}", rej.reason, rej.detail)
+        }
     }
 }
 
@@ -48,27 +50,48 @@ fn arrive(log: &mut Log, cas: &Cas, text: &str, uri: Option<&str>) -> String {
     if let Some(u) = uri {
         payload["source_uri"] = json!(u);
     }
-    accept(log.append(&json!({"type": "artifact-arrived", "payload": payload}), "human"));
+    accept(log.append(
+        &json!({"type": "artifact-arrived", "payload": payload}),
+        "human",
+    ));
     digest
 }
 
-fn arrive_linking(log: &mut Log, cas: &Cas, text: &str, supersedes: &str, uri: Option<&str>) -> String {
+fn arrive_linking(
+    log: &mut Log,
+    cas: &Cas,
+    text: &str,
+    supersedes: &str,
+    uri: Option<&str>,
+) -> String {
     let digest = cas.put(text.as_bytes());
     let mut payload = json!({"sha256": digest, "size": text.len(), "supersedes": supersedes});
     if let Some(u) = uri {
         payload["source_uri"] = json!(u);
     }
-    accept(log.append(&json!({"type": "artifact-arrived", "payload": payload}), "human"));
+    accept(log.append(
+        &json!({"type": "artifact-arrived", "payload": payload}),
+        "human",
+    ));
     digest
 }
 
 fn belief(log: &mut Log, cas: &Cas, text: &str) -> String {
     let digest = cas.put(text.as_bytes());
-    accept(log.append(&json!({"type": "belief-added", "payload": {"sha256": digest}}), "human"));
+    accept(log.append(
+        &json!({"type": "belief-added", "payload": {"sha256": digest}}),
+        "human",
+    ));
     digest
 }
 
-fn cite(log: &mut Log, cas: &Cas, claim: &str, target: &str, extra: serde_json::Value) -> AppendResult {
+fn cite(
+    log: &mut Log,
+    cas: &Cas,
+    claim: &str,
+    target: &str,
+    extra: serde_json::Value,
+) -> AppendResult {
     let len = cas.get(target).expect("target blob").len();
     let mut payload = json!({
         "claim": claim,
@@ -121,7 +144,13 @@ fn cite_requires_the_current_head() {
     );
     // reasonText without historical is not a thing.
     assert_eq!(
-        reject(cite(&mut log, &cas, &claim, &v1, json!({"reasonText": "why"}))),
+        reject(cite(
+            &mut log,
+            &cas,
+            &claim,
+            &v1,
+            json!({"reasonText": "why"})
+        )),
         RejectReason::InvalidPayload
     );
 }
@@ -175,7 +204,8 @@ fn supersedes_must_name_real_content_and_not_cycle() {
 }
 
 #[test]
-fn same_uri_fork_is_caught_by_latest_arrival() {    let (mut log, cas) = open("fork");
+fn same_uri_fork_is_caught_by_latest_arrival() {
+    let (mut log, cas) = open("fork");
     let claim = belief(&mut log, &cas, "fork claim");
     let v1 = arrive(&mut log, &cas, "fork one", Some("vault/fork.md"));
     // A re-arrival without lineage: v1 stays edge-wise "current" but is an

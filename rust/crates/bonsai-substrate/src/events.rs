@@ -154,10 +154,16 @@ pub struct ValidationError {
 
 impl ValidationError {
     fn new(message: impl Into<String>) -> ValidationError {
-        ValidationError { message: message.into(), reason: RejectReason::InvalidPayload }
+        ValidationError {
+            message: message.into(),
+            reason: RejectReason::InvalidPayload,
+        }
     }
     fn with(message: impl Into<String>, reason: RejectReason) -> ValidationError {
-        ValidationError { message: message.into(), reason }
+        ValidationError {
+            message: message.into(),
+            reason,
+        }
     }
 }
 
@@ -165,11 +171,7 @@ fn add(errors: &mut Vec<ValidationError>, message: impl Into<String>) {
     errors.push(ValidationError::new(message));
 }
 
-fn add_reason(
-    errors: &mut Vec<ValidationError>,
-    message: impl Into<String>,
-    reason: RejectReason,
-) {
+fn add_reason(errors: &mut Vec<ValidationError>, message: impl Into<String>, reason: RejectReason) {
     errors.push(ValidationError::with(message, reason));
 }
 
@@ -338,7 +340,14 @@ fn validate_artifact_arrived(payload: &Value) -> Vec<ValidationError> {
     int_field(payload, "size", &mut errors, false);
     str_field(payload, "mime", &mut errors, false, false);
     str_field(payload, "source_uri", &mut errors, false, false);
-    enum_field(payload, "kind", "source, note, decision, schema", |s| ArtifactKind::from_str(s).is_some(), &mut errors, false);
+    enum_field(
+        payload,
+        "kind",
+        "source, note, decision, schema",
+        |s| ArtifactKind::from_str(s).is_some(),
+        &mut errors,
+        false,
+    );
     digest_field(payload, "supersedes", &mut errors, false);
     errors
 }
@@ -361,12 +370,18 @@ fn validate_fact(payload: &Value) -> Vec<ValidationError> {
         }
         Some(v) => match v.as_str() {
             None => {
-                add(&mut errors, "kind must be one of: value, choice, membership, name, track");
+                add(
+                    &mut errors,
+                    "kind must be one of: value, choice, membership, name, track",
+                );
                 None
             }
             Some(s) => match FactKind::from_str(s) {
                 None => {
-                    add(&mut errors, "kind must be one of: value, choice, membership, name, track");
+                    add(
+                        &mut errors,
+                        "kind must be one of: value, choice, membership, name, track",
+                    );
                     None
                 }
                 Some(k) => {
@@ -385,9 +400,10 @@ fn validate_fact(payload: &Value) -> Vec<ValidationError> {
     match get(payload, "value") {
         None => add(&mut errors, "value is required"),
         Some(v) => match v {
-            Value::Number(n) if n.as_f64().map(|f| !f.is_finite()).unwrap_or(false) => {
-                add(&mut errors, "value must be finite: NaN and Infinity are not valid JSON")
-            }
+            Value::Number(n) if n.as_f64().map(|f| !f.is_finite()).unwrap_or(false) => add(
+                &mut errors,
+                "value must be finite: NaN and Infinity are not valid JSON",
+            ),
             v if !is_scalar(v) => add(&mut errors, "value must be a JSON scalar"),
             _ => {}
         },
@@ -438,7 +454,14 @@ fn validate_link(payload: &Value) -> Vec<ValidationError> {
         None => add(&mut errors, "target is required"),
         Some(v) => add_pointer_errors(&mut errors, v, "target"),
     }
-    enum_field(payload, "relation", "supports, contradicts", |s| LinkRelation::from_str(s).is_some(), &mut errors, true);
+    enum_field(
+        payload,
+        "relation",
+        "supports, contradicts",
+        |s| LinkRelation::from_str(s).is_some(),
+        &mut errors,
+        true,
+    );
     // A historical cite is the deliberate citation of a superseded version
     // (D63's pattern); it must say why. reasonText is only valid there.
     let historical = match get(payload, "historical") {
@@ -471,7 +494,14 @@ fn validate_edge(payload: &Value) -> Vec<ValidationError> {
     let mut errors = Vec::new();
     str_field(payload, "from", &mut errors, true, true);
     str_field(payload, "to", &mut errors, true, true);
-    enum_field(payload, "relation", "subtopic, see-also", |s| EdgeRelation::from_str(s).is_some(), &mut errors, true);
+    enum_field(
+        payload,
+        "relation",
+        "subtopic, see-also",
+        |s| EdgeRelation::from_str(s).is_some(),
+        &mut errors,
+        true,
+    );
     errors
 }
 
@@ -479,8 +509,19 @@ fn validate_withdraw(payload: &Value) -> Vec<ValidationError> {
     let mut errors = Vec::new();
     digest_field(payload, "target", &mut errors, true);
     match get(payload, "reason") {
-        None => add_reason(&mut errors, "reason is required", RejectReason::WithdrawReasonRequired),
-        Some(_) => enum_field(payload, "reason", "replaced, false", |s| WithdrawReason::from_str(s).is_some(), &mut errors, true),
+        None => add_reason(
+            &mut errors,
+            "reason is required",
+            RejectReason::WithdrawReasonRequired,
+        ),
+        Some(_) => enum_field(
+            payload,
+            "reason",
+            "replaced, false",
+            |s| WithdrawReason::from_str(s).is_some(),
+            &mut errors,
+            true,
+        ),
     }
     str_field(payload, "reasonText", &mut errors, false, false);
     errors
@@ -497,12 +538,22 @@ fn validate_approval(payload: &Value) -> Vec<ValidationError> {
             .collect();
         extra.sort();
         if !extra.is_empty() {
-            add(&mut errors, format!("payload has unexpected key(s): {}", extra.join(", ")));
+            add(
+                &mut errors,
+                format!("payload has unexpected key(s): {}", extra.join(", ")),
+            );
         }
     }
     digest_field(payload, "proposal", &mut errors, true);
     digest_field(payload, "event", &mut errors, true);
-    enum_field(payload, "role", "approver, coauthor", |s| ApprovalRole::from_str(s).is_some(), &mut errors, false);
+    enum_field(
+        payload,
+        "role",
+        "approver, coauthor",
+        |s| ApprovalRole::from_str(s).is_some(),
+        &mut errors,
+        false,
+    );
     let has_batch = payload.get("batch").is_some();
     let has_batch_size = payload.get("batch_size").is_some();
     if has_batch != has_batch_size {
@@ -523,7 +574,10 @@ fn validate_approval(payload: &Value) -> Vec<ValidationError> {
         match note {
             Value::String(s) => {
                 if s.chars().count() > NOTE_MAX {
-                    add(&mut errors, format!("note must be at most {NOTE_MAX} characters"));
+                    add(
+                        &mut errors,
+                        format!("note must be at most {NOTE_MAX} characters"),
+                    );
                 }
             }
             Value::Null => {}
@@ -538,7 +592,10 @@ fn validate_rejected_claim(payload: &Value) -> Vec<ValidationError> {
     match get(payload, "event") {
         None => add(&mut errors, "event is required"),
         Some(Value::Object(_)) => {}
-        Some(_) => add(&mut errors, "event must be a dict (the refused event as submitted)"),
+        Some(_) => add(
+            &mut errors,
+            "event must be a dict (the refused event as submitted)",
+        ),
     }
     str_field(payload, "author", &mut errors, false, false);
     str_field(payload, "reason", &mut errors, true, true);
@@ -556,7 +613,10 @@ fn validate_proposal_declined(payload: &Value) -> Vec<ValidationError> {
             .collect();
         extra.sort();
         if !extra.is_empty() {
-            add(&mut errors, format!("payload has unexpected key(s): {}", extra.join(", ")));
+            add(
+                &mut errors,
+                format!("payload has unexpected key(s): {}", extra.join(", ")),
+            );
         }
     }
     digest_field(payload, "proposal", &mut errors, true);
@@ -576,7 +636,8 @@ fn validate_topic_create(payload: &Value) -> Vec<ValidationError> {
     str_field(payload, "id", &mut errors, true, true);
     str_field(payload, "name", &mut errors, false, false);
     if payload.get("name").is_some()
-        && payload.get("name").filter(|v| !v.is_null()) == payload.get("id").filter(|v| !v.is_null())
+        && payload.get("name").filter(|v| !v.is_null())
+            == payload.get("id").filter(|v| !v.is_null())
     {
         add(&mut errors, "id and name must differ");
     }
@@ -594,12 +655,22 @@ fn validate_policy_set(payload: &Value) -> Vec<ValidationError> {
             .collect();
         extra.sort();
         if !extra.is_empty() {
-            add(&mut errors, format!("payload has unexpected key(s): {}", extra.join(", ")));
+            add(
+                &mut errors,
+                format!("payload has unexpected key(s): {}", extra.join(", ")),
+            );
         }
     }
     match get(payload, "agent") {
         None => add(&mut errors, "agent is required"),
-        Some(_) => enum_field(payload, "agent", "forbidden, suggestions, first-party", |s| Preset::from_str(s).is_some(), &mut errors, true),
+        Some(_) => enum_field(
+            payload,
+            "agent",
+            "forbidden, suggestions, first-party",
+            |s| Preset::from_str(s).is_some(),
+            &mut errors,
+            true,
+        ),
     }
     errors
 }
@@ -697,7 +768,10 @@ mod tests {
     fn fact_value_requires_cites() {
         let p = serde_json::json!({"claim": "x", "kind": "value", "value": 1});
         let errors = validate_fact(&p);
-        assert_eq!(primary_reason(&errors), RejectReason::FactValueRequiresCites);
+        assert_eq!(
+            primary_reason(&errors),
+            RejectReason::FactValueRequiresCites
+        );
     }
 
     #[test]

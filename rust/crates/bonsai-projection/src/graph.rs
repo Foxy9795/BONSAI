@@ -130,7 +130,11 @@ pub fn to_mermaid(graph: &TopicGraph, seq: Option<u64>) -> String {
     }
     let mut lines = vec!["flowchart TD".to_string(), format!("    {provenance}")];
     for node in &graph.nodes {
-        lines.push(format!("    {}[\"{}\"]", node.key, mermaid_text(&node.label)));
+        lines.push(format!(
+            "    {}[\"{}\"]",
+            node.key,
+            mermaid_text(&node.label)
+        ));
     }
     for (parent, child) in &graph.subtopic_edges {
         lines.push(format!("    {parent} --> {child}"));
@@ -189,14 +193,28 @@ pub fn to_tree(graph: &TopicGraph, seq: Option<u64>) -> String {
     let labels: HashMap<&str, String> = graph
         .nodes
         .iter()
-        .map(|n| (n.key.as_str(), n.label.split_whitespace().collect::<Vec<_>>().join(" ")))
+        .map(|n| {
+            (
+                n.key.as_str(),
+                n.label.split_whitespace().collect::<Vec<_>>().join(" "),
+            )
+        })
         .collect();
-    let mut children: HashMap<&str, Vec<&str>> =
-        graph.nodes.iter().map(|n| (n.key.as_str(), Vec::new())).collect();
-    let mut has_parent: HashMap<&str, bool> =
-        graph.nodes.iter().map(|n| (n.key.as_str(), false)).collect();
+    let mut children: HashMap<&str, Vec<&str>> = graph
+        .nodes
+        .iter()
+        .map(|n| (n.key.as_str(), Vec::new()))
+        .collect();
+    let mut has_parent: HashMap<&str, bool> = graph
+        .nodes
+        .iter()
+        .map(|n| (n.key.as_str(), false))
+        .collect();
     for (parent, child) in &graph.subtopic_edges {
-        children.get_mut(parent.as_str()).unwrap().push(child.as_str());
+        children
+            .get_mut(parent.as_str())
+            .unwrap()
+            .push(child.as_str());
         *has_parent.get_mut(child.as_str()).unwrap() = true;
     }
 
@@ -223,7 +241,15 @@ pub fn to_tree(graph: &TopicGraph, seq: Option<u64>) -> String {
         let kids = children.get(key).cloned().unwrap_or_default();
         for (index, kid) in kids.iter().enumerate() {
             let child_prefix = if last { "    " } else { "│   " };
-            walk(kid, &format!("{prefix}{child_prefix}"), index == kids.len() - 1, labels, children, seen, lines);
+            walk(
+                kid,
+                &format!("{prefix}{child_prefix}"),
+                index == kids.len() - 1,
+                labels,
+                children,
+                seen,
+                lines,
+            );
         }
     }
 
@@ -239,7 +265,15 @@ pub fn to_tree(graph: &TopicGraph, seq: Option<u64>) -> String {
         seen.insert(key);
         let kids = children.get(key).cloned().unwrap_or_default();
         for (index, kid) in kids.iter().enumerate() {
-            walk(kid, "", index == kids.len() - 1, labels, children, seen, lines);
+            walk(
+                kid,
+                "",
+                index == kids.len() - 1,
+                labels,
+                children,
+                seen,
+                lines,
+            );
         }
     }
 
@@ -263,7 +297,14 @@ pub fn to_tree(graph: &TopicGraph, seq: Option<u64>) -> String {
         if !lines.is_empty() {
             lines.push(String::new());
         }
-        group(node.key.as_str(), "  (cycle)", &labels, &children, &mut seen, &mut lines);
+        group(
+            node.key.as_str(),
+            "  (cycle)",
+            &labels,
+            &children,
+            &mut seen,
+            &mut lines,
+        );
     }
 
     if !graph.see_also_edges.is_empty() {

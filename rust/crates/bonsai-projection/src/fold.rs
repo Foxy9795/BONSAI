@@ -31,7 +31,10 @@ impl Topic {
         let mut parents: HashMap<&str, Vec<&str>> = HashMap::new();
         for (topic_id, topic) in topics {
             for child in &topic.subtopics {
-                parents.entry(child.as_str()).or_default().push(topic_id.as_str());
+                parents
+                    .entry(child.as_str())
+                    .or_default()
+                    .push(topic_id.as_str());
             }
         }
         let mut found: HashSet<String> = HashSet::new();
@@ -197,7 +200,10 @@ pub fn lineage_component(
     let mut predecessors: HashMap<&str, Vec<&str>> = HashMap::new();
     for (source, targets) in superseded_by {
         for target in targets {
-            predecessors.entry(target.as_str()).or_default().push(source.as_str());
+            predecessors
+                .entry(target.as_str())
+                .or_default()
+                .push(source.as_str());
         }
     }
     let mut reachable: HashSet<String> = HashSet::new();
@@ -247,9 +253,18 @@ pub fn artifact_heads(folded: &Fold, digest: &str) -> Vec<String> {
     if heads.is_empty() {
         // A URI fork has no supersedes edge, so the actionable head is the
         // URI's latest live arrival when that one is current.
-        if let Some(uri) = folded.artifacts.get(digest).and_then(|a| a.source_uri.clone()) {
+        if let Some(uri) = folded
+            .artifacts
+            .get(digest)
+            .and_then(|a| a.source_uri.clone())
+        {
             if let Some((_, latest)) = folded.uri_latest.get(&uri) {
-                if folded.artifacts.get(latest).map(|a| a.current).unwrap_or(false) {
+                if folded
+                    .artifacts
+                    .get(latest)
+                    .map(|a| a.current)
+                    .unwrap_or(false)
+                {
                     return vec![latest.clone()];
                 }
             }
@@ -357,18 +372,14 @@ fn derive_provenance(
         origin,
         authority: approval.author.clone(),
         approved_by: Some(approval.author.clone()),
-        proposal: Some(
-            proposal
-                .map(|p| p.hash.clone())
-                .unwrap_or_else(|| {
-                    approval
-                        .payload
-                        .get("proposal")
-                        .and_then(Value::as_str)
-                        .unwrap_or("")
-                        .to_string()
-                }),
-        ),
+        proposal: Some(proposal.map(|p| p.hash.clone()).unwrap_or_else(|| {
+            approval
+                .payload
+                .get("proposal")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string()
+        })),
         batch: approval
             .payload
             .get("batch")
@@ -404,8 +415,7 @@ pub fn event_provenance(log: &Log, event: &Event) -> Provenance {
     let mut approval: Option<Event> = None;
     for candidate in log.events() {
         if candidate.event_type == EventType::Approval
-            && candidate.payload.get("event").and_then(Value::as_str)
-                == Some(event.hash.as_str())
+            && candidate.payload.get("event").and_then(Value::as_str) == Some(event.hash.as_str())
         {
             approval = Some(candidate);
             break;
@@ -468,11 +478,18 @@ pub fn fold(log: &Log, seq: Option<u64>) -> Fold {
             EventType::ArtifactArrived => {
                 let digest = payload["sha256"].as_str().unwrap_or("").to_string();
                 if let Some(existing) = artifacts.get_mut(&digest) {
-                    if let Some(kind) = payload.get("kind").and_then(Value::as_str).and_then(ArtifactKind::from_str) {
+                    if let Some(kind) = payload
+                        .get("kind")
+                        .and_then(Value::as_str)
+                        .and_then(ArtifactKind::from_str)
+                    {
                         existing.kind = Some(kind);
                     }
                     if payload.get("supersedes").is_some() {
-                        existing.supersedes = payload.get("supersedes").and_then(Value::as_str).map(str::to_string);
+                        existing.supersedes = payload
+                            .get("supersedes")
+                            .and_then(Value::as_str)
+                            .map(str::to_string);
                     }
                     // A re-arrival carrying a source_uri updates it (latest
                     // wins), matching the gate's currency rule.
@@ -480,17 +497,32 @@ pub fn fold(log: &Log, seq: Option<u64>) -> Fold {
                         existing.source_uri = Some(uri.to_string());
                     }
                 } else {
-                    artifacts.insert(digest.clone(), Artifact {
-                        digest,
-                        size: payload.get("size").cloned(),
-                        mime: payload.get("mime").and_then(Value::as_str).map(str::to_string),
-                        source_uri: payload.get("source_uri").and_then(Value::as_str).map(str::to_string),
-                        kind: payload.get("kind").and_then(Value::as_str).and_then(ArtifactKind::from_str),
-                        author: event.author.clone(),
-                        seq: event.seq,
-                        supersedes: payload.get("supersedes").and_then(Value::as_str).map(str::to_string),
-                        current: true,
-                    });
+                    artifacts.insert(
+                        digest.clone(),
+                        Artifact {
+                            digest,
+                            size: payload.get("size").cloned(),
+                            mime: payload
+                                .get("mime")
+                                .and_then(Value::as_str)
+                                .map(str::to_string),
+                            source_uri: payload
+                                .get("source_uri")
+                                .and_then(Value::as_str)
+                                .map(str::to_string),
+                            kind: payload
+                                .get("kind")
+                                .and_then(Value::as_str)
+                                .and_then(ArtifactKind::from_str),
+                            author: event.author.clone(),
+                            seq: event.seq,
+                            supersedes: payload
+                                .get("supersedes")
+                                .and_then(Value::as_str)
+                                .map(str::to_string),
+                            current: true,
+                        },
+                    );
                 }
             }
             EventType::BeliefAdded => {
@@ -500,29 +532,47 @@ pub fn fold(log: &Log, seq: Option<u64>) -> Fold {
                     author: event.author.clone(),
                     seq: event.seq,
                     standing: "hypothesis".into(),
-                    supersedes: payload.get("supersedes").and_then(Value::as_str).map(str::to_string),
+                    supersedes: payload
+                        .get("supersedes")
+                        .and_then(Value::as_str)
+                        .map(str::to_string),
                     current: true,
                     scarred_by: None,
                 });
             }
             EventType::FactAdded | EventType::FactReplaced => {
-                let kind = FactKind::from_str(payload.get("kind").and_then(Value::as_str).unwrap_or(""))
-                    .expect("fact kind");
+                let kind =
+                    FactKind::from_str(payload.get("kind").and_then(Value::as_str).unwrap_or(""))
+                        .expect("fact kind");
                 let cid = claim_id(payload["claim"].as_str().unwrap_or(""));
-                fact_events.insert((kind, cid), (payload.clone(), event.author.clone(), event.seq));
+                fact_events.insert(
+                    (kind, cid),
+                    (payload.clone(), event.author.clone(), event.seq),
+                );
             }
             EventType::Link => {
                 let claim = payload["claim"].as_str().unwrap_or("").to_string();
-                let target = Span::from_pointer(payload.get("target").expect("target")).expect("target");
-                let relation = LinkRelation::from_str(payload.get("relation").and_then(Value::as_str).unwrap_or(""))
-                    .expect("relation");
+                let target =
+                    Span::from_pointer(payload.get("target").expect("target")).expect("target");
+                let relation = LinkRelation::from_str(
+                    payload
+                        .get("relation")
+                        .and_then(Value::as_str)
+                        .unwrap_or(""),
+                )
+                .expect("relation");
                 links.push((claim, target, relation, event.author.clone(), event.seq));
             }
             EventType::Edge => {
                 let from = payload["from"].as_str().unwrap_or("").to_string();
                 let to = payload["to"].as_str().unwrap_or("").to_string();
-                let relation = EdgeRelation::from_str(payload.get("relation").and_then(Value::as_str).unwrap_or(""))
-                    .expect("relation");
+                let relation = EdgeRelation::from_str(
+                    payload
+                        .get("relation")
+                        .and_then(Value::as_str)
+                        .unwrap_or(""),
+                )
+                .expect("relation");
                 if relation == EdgeRelation::Subtopic {
                     subtopic_edges.insert((from, to));
                 } else {
@@ -532,7 +582,15 @@ pub fn fold(log: &Log, seq: Option<u64>) -> Fold {
             EventType::TopicCreate => {
                 let id = payload["id"].as_str().unwrap_or("").to_string();
                 if !topics.contains_key(&id) {
-                    topics.insert(id.clone(), Topic { id: id.clone(), name: None, subtopics: HashSet::new(), see_also: HashSet::new() });
+                    topics.insert(
+                        id.clone(),
+                        Topic {
+                            id: id.clone(),
+                            name: None,
+                            subtopics: HashSet::new(),
+                            see_also: HashSet::new(),
+                        },
+                    );
                 }
                 if let Some(name) = payload.get("name").and_then(Value::as_str) {
                     create_names.insert(id, name.to_string());
@@ -540,7 +598,13 @@ pub fn fold(log: &Log, seq: Option<u64>) -> Fold {
             }
             EventType::SensitivityMark => {
                 let target = payload["target"].as_str().unwrap_or("").to_string();
-                marks.insert(target, payload.get("level").and_then(Value::as_str).map(str::to_string));
+                marks.insert(
+                    target,
+                    payload
+                        .get("level")
+                        .and_then(Value::as_str)
+                        .map(str::to_string),
+                );
             }
             _ => {}
         }
@@ -548,22 +612,33 @@ pub fn fold(log: &Log, seq: Option<u64>) -> Fold {
 
     let mut facts: HashMap<(FactKind, String), Fact> = HashMap::new();
     for ((kind, cid), (payload, author, seq)) in &fact_events {
-        let raw_cites = payload.get("cites").and_then(Value::as_array).cloned().unwrap_or_default();
+        let raw_cites = payload
+            .get("cites")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
         let cites: Vec<Span> = raw_cites.iter().filter_map(Span::from_pointer).collect();
-        facts.insert((*kind, cid.clone()), Fact {
-            claim_id: cid.clone(),
-            claim: payload["claim"].as_str().unwrap_or("").to_string(),
-            kind: *kind,
-            value: payload.get("value").cloned().unwrap_or(Value::Null),
-            cites: if cites.is_empty() { None } else { Some(cites) },
-            author: author.clone(),
-            seq: *seq,
-            reason_text: payload.get("reasonText").and_then(Value::as_str).map(str::to_string),
-        });
+        facts.insert(
+            (*kind, cid.clone()),
+            Fact {
+                claim_id: cid.clone(),
+                claim: payload["claim"].as_str().unwrap_or("").to_string(),
+                kind: *kind,
+                value: payload.get("value").cloned().unwrap_or(Value::Null),
+                cites: if cites.is_empty() { None } else { Some(cites) },
+                author: author.clone(),
+                seq: *seq,
+                reason_text: payload
+                    .get("reasonText")
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
+            },
+        );
     }
 
     let event_by_seq: HashMap<u64, &Event> = events.iter().map(|e| (e.seq, e)).collect();
-    let events_by_hash: HashMap<&str, &Event> = events.iter().map(|e| (e.hash.as_str(), e)).collect();
+    let events_by_hash: HashMap<&str, &Event> =
+        events.iter().map(|e| (e.hash.as_str(), e)).collect();
     let mut approval_by_accepted: HashMap<&str, &Event> = HashMap::new();
     for event in &events {
         if event.event_type == EventType::Approval {
@@ -584,14 +659,26 @@ pub fn fold(log: &Log, seq: Option<u64>) -> Fold {
 
     let mut provenance: HashMap<String, Provenance> = HashMap::new();
     for (digest, artifact) in &artifacts {
-        provenance.insert(artifact_provenance_key(digest), provenance_for_seq(artifact.seq));
+        provenance.insert(
+            artifact_provenance_key(digest),
+            provenance_for_seq(artifact.seq),
+        );
     }
     for (digest, belief) in &beliefs {
-        provenance.insert(belief_provenance_key(digest), provenance_for_seq(belief.seq));
+        provenance.insert(
+            belief_provenance_key(digest),
+            provenance_for_seq(belief.seq),
+        );
     }
     for ((kind, cid), fact) in &facts {
-        if matches!(kind, FactKind::Value | FactKind::Choice | FactKind::Decision) {
-            provenance.insert(fact_provenance_key(*kind, cid), provenance_for_seq(fact.seq));
+        if matches!(
+            kind,
+            FactKind::Value | FactKind::Choice | FactKind::Decision
+        ) {
+            provenance.insert(
+                fact_provenance_key(*kind, cid),
+                provenance_for_seq(fact.seq),
+            );
         }
     }
 
@@ -662,7 +749,10 @@ pub fn fold(log: &Log, seq: Option<u64>) -> Fold {
         let Some(digest) = event.payload.get("sha256").and_then(Value::as_str) else {
             continue;
         };
-        lineage.entry(sup.to_string()).or_default().push(digest.to_string());
+        lineage
+            .entry(sup.to_string())
+            .or_default()
+            .push(digest.to_string());
     }
     for succ in lineage.values_mut() {
         succ.sort();
@@ -741,7 +831,8 @@ pub fn fold(log: &Log, seq: Option<u64>) -> Fold {
         }
     }
 
-    let mut live_supports: HashMap<String, usize> = beliefs.keys().map(|d| (d.clone(), 0)).collect();
+    let mut live_supports: HashMap<String, usize> =
+        beliefs.keys().map(|d| (d.clone(), 0)).collect();
     let mut has_link: HashMap<String, bool> = beliefs.keys().map(|d| (d.clone(), false)).collect();
     for (claim, target, relation, _author, _seq) in &links {
         if !beliefs.contains_key(claim) {
@@ -762,7 +853,10 @@ pub fn fold(log: &Log, seq: Option<u64>) -> Fold {
         }
     }
 
-    let superseded: HashSet<String> = beliefs.values().filter_map(|b| b.supersedes.clone()).collect();
+    let superseded: HashSet<String> = beliefs
+        .values()
+        .filter_map(|b| b.supersedes.clone())
+        .collect();
     for (digest, belief) in beliefs.iter_mut() {
         belief.current = !superseded.contains(digest);
     }
@@ -780,12 +874,16 @@ pub fn fold(log: &Log, seq: Option<u64>) -> Fold {
             }
         }
         for ((kind, cid), (payload, _author, _seq)) in &fact_events {
-            if !matches!(kind, FactKind::Value | FactKind::Choice) || sensitivity.contains_key(cid) {
+            if !matches!(kind, FactKind::Value | FactKind::Choice) || sensitivity.contains_key(cid)
+            {
                 continue;
             }
             let cites = payload.get("cites").and_then(Value::as_array);
             let touches = cites
-                .map(|a| a.iter().any(|p| p.get("hash").and_then(Value::as_str) == Some(digest.as_str())))
+                .map(|a| {
+                    a.iter()
+                        .any(|p| p.get("hash").and_then(Value::as_str) == Some(digest.as_str()))
+                })
                 .unwrap_or(false);
             if touches {
                 sensitivity.insert(cid.clone(), None);
@@ -806,7 +904,12 @@ pub fn fold(log: &Log, seq: Option<u64>) -> Fold {
     }
     let content: HashSet<String> = facts
         .iter()
-        .filter(|((kind, _), _)| !matches!(kind, FactKind::Membership | FactKind::Name | FactKind::Track))
+        .filter(|((kind, _), _)| {
+            !matches!(
+                kind,
+                FactKind::Membership | FactKind::Name | FactKind::Track
+            )
+        })
         .map(|((_, cid), _)| cid.clone())
         .collect();
     let mut items: HashSet<String> = HashSet::new();
@@ -835,7 +938,9 @@ pub fn fold(log: &Log, seq: Option<u64>) -> Fold {
         if event.event_type != EventType::Withdraw {
             continue;
         }
-        if event.payload.get("reason").and_then(Value::as_str) != Some(WithdrawReason::False.as_str()) {
+        if event.payload.get("reason").and_then(Value::as_str)
+            != Some(WithdrawReason::False.as_str())
+        {
             continue;
         }
         let Some(target_hash) = event.payload.get("target").and_then(Value::as_str) else {
@@ -852,8 +957,16 @@ pub fn fold(log: &Log, seq: Option<u64>) -> Fold {
         scars.push(Scar {
             event: event.hash.clone(),
             target: target.hash.clone(),
-            claim_key: if key.is_empty() { None } else { Some(key.clone()) },
-            reason_text: event.payload.get("reasonText").and_then(Value::as_str).map(str::to_string),
+            claim_key: if key.is_empty() {
+                None
+            } else {
+                Some(key.clone())
+            },
+            reason_text: event
+                .payload
+                .get("reasonText")
+                .and_then(Value::as_str)
+                .map(str::to_string),
             author: event.author.clone(),
             seq: event.seq,
             reversals: Vec::new(),
@@ -868,7 +981,10 @@ pub fn fold(log: &Log, seq: Option<u64>) -> Fold {
         if event.event_type == EventType::BeliefAdded {
             if let Some(rescinds) = event.payload.get("rescinds").and_then(Value::as_str) {
                 if scarred_targets.contains(rescinds) {
-                    reversals.entry(rescinds.to_string()).or_default().push(event.hash.clone());
+                    reversals
+                        .entry(rescinds.to_string())
+                        .or_default()
+                        .push(event.hash.clone());
                 }
             }
         }

@@ -33,7 +33,10 @@ fn conformance_dir() -> PathBuf {
 
 fn temp_store(name: &str) -> PathBuf {
     let mut p = std::env::temp_dir();
-    p.push(format!("bonsai-proj-conformance-{}-{name}", std::process::id()));
+    p.push(format!(
+        "bonsai-proj-conformance-{}-{name}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&p);
     std::fs::create_dir_all(&p).expect("create temp store");
     p
@@ -67,15 +70,16 @@ fn substitute(v: &Value, ctx: &Ctx) -> Value {
         }
         Value::Array(items) => Value::Array(items.iter().map(|i| substitute(i, ctx)).collect()),
         Value::Object(map) => Value::Object(
-            map.iter().map(|(k, val)| (k.clone(), substitute(val, ctx))).collect(),
+            map.iter()
+                .map(|(k, val)| (k.clone(), substitute(val, ctx)))
+                .collect(),
         ),
         other => other.clone(),
     }
 }
 
 fn replay(path: &Path) -> (Log, Value) {
-    let scenario: Value =
-        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let scenario: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     let work = temp_store(&path.file_stem().unwrap().to_string_lossy());
     let cas = Cas::local(work.join("cas"));
     let mut log = Log::new(work.join("log.db"), cas.clone());
@@ -89,8 +93,16 @@ fn replay(path: &Path) -> (Log, Value) {
         }
     }
 
-    for step in scenario.get("steps").and_then(Value::as_array).map(|a| a.as_slice()).unwrap_or(&[]) {
-        let label = step.get("label").and_then(Value::as_str).map(str::to_string);
+    for step in scenario
+        .get("steps")
+        .and_then(Value::as_array)
+        .map(|a| a.as_slice())
+        .unwrap_or(&[])
+    {
+        let label = step
+            .get("label")
+            .and_then(Value::as_str)
+            .map(str::to_string);
         let author = substitute(&step["author"], &ctx);
         let author = author.as_str().unwrap_or("").to_string();
         let event = substitute(&step["event"], &ctx);
@@ -193,9 +205,14 @@ fn projection_reproduces_fold_goldens() {
 
     let mut failures = Vec::new();
     for scenario_path in scenarios {
-        let name = scenario_path.file_stem().unwrap().to_string_lossy().to_string();
+        let name = scenario_path
+            .file_stem()
+            .unwrap()
+            .to_string_lossy()
+            .to_string();
         let golden: Value = serde_json::from_str(
-            &std::fs::read_to_string(dir.join("goldens").join(format!("{name}.golden.json"))).unwrap(),
+            &std::fs::read_to_string(dir.join("goldens").join(format!("{name}.golden.json")))
+                .unwrap(),
         )
         .unwrap();
         let (log, _scenario) = replay(&scenario_path);
@@ -214,11 +231,19 @@ fn projection_reproduces_fold_goldens() {
         if Value::String(String::from_utf8(cp.clone()).unwrap()) != golden["checkpoint"]["json"] {
             failures.push(format!("{name}: checkpoint json"));
         }
-        if !canon_eq(&json!(verify_checkpoint(&cp, &log)), &golden["checkpoint_verifies"]) {
+        if !canon_eq(
+            &json!(verify_checkpoint(&cp, &log)),
+            &golden["checkpoint_verifies"],
+        ) {
             failures.push(format!("{name}: checkpoint_verifies"));
         }
         // prefix folds
-        for (i, pf) in golden["prefix_folds"].as_array().unwrap_or(&vec![]).iter().enumerate() {
+        for (i, pf) in golden["prefix_folds"]
+            .as_array()
+            .unwrap_or(&vec![])
+            .iter()
+            .enumerate()
+        {
             let seq = pf["seq"].as_u64().unwrap();
             let folded_s = fold(&log, Some(seq));
             let anchor_s = anchor_for(&log, seq);
@@ -229,7 +254,10 @@ fn projection_reproduces_fold_goldens() {
             if Value::String(sha256_hex(&cp_s)) != pf["checkpoint_sha256"] {
                 failures.push(format!("{name}: prefix_folds[{i}].checkpoint_sha256"));
             }
-            if !canon_eq(&json!(verify_checkpoint(&cp_s, &log)), &pf["checkpoint_verifies"]) {
+            if !canon_eq(
+                &json!(verify_checkpoint(&cp_s, &log)),
+                &pf["checkpoint_verifies"],
+            ) {
                 failures.push(format!("{name}: prefix_folds[{i}].checkpoint_verifies"));
             }
         }

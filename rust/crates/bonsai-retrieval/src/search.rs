@@ -121,7 +121,10 @@ pub fn terms_snippet(text: &str, terms: &HashSet<String>) -> String {
             let window_end = (end + SNIPPET_RADIUS).min(len);
             let prefix = if window_start > 0 { "..." } else { "" };
             let suffix = if window_end < len { "..." } else { "" };
-            return format!("{prefix}{}{suffix}", char_window(&c, window_start, window_end));
+            return format!(
+                "{prefix}{}{suffix}",
+                char_window(&c, window_start, window_end)
+            );
         }
     }
     clip_limit(&c, CLIP)
@@ -173,7 +176,12 @@ fn provenance_for<'a>(folded: &'a Fold, record: &Record) -> Option<&'a Provenanc
 }
 
 /// Build a hit from the fold — the one constructor both matchers use.
-pub fn make_hit(folded: &Fold, record: &Record, matched_field: &'static str, snippet: String) -> Hit {
+pub fn make_hit(
+    folded: &Fold,
+    record: &Record,
+    matched_field: &'static str,
+    snippet: String,
+) -> Hit {
     let prov = provenance_for(folded, record);
     let (origin, authority, approved_by) = match prov {
         Some(p) => (
@@ -227,7 +235,8 @@ pub fn make_hit(folded: &Fold, record: &Record, matched_field: &'static str, sni
         }
         "fact" => {
             let (kind_str, claim_id) = record.key.split_once(':').unwrap();
-            let fact = &folded.facts[&(FactKind::from_str(kind_str).unwrap(), claim_id.to_string())];
+            let fact =
+                &folded.facts[&(FactKind::from_str(kind_str).unwrap(), claim_id.to_string())];
             Hit {
                 claim: Some(fact.claim.clone()),
                 claim_id: Some(fact.claim_id.clone()),
@@ -271,7 +280,10 @@ where
                 }
             }
             "artifact" => {
-                let uri = fields.get("source_uri").map(|v| v[0].clone()).unwrap_or_default();
+                let uri = fields
+                    .get("source_uri")
+                    .map(|v| v[0].clone())
+                    .unwrap_or_default();
                 if !uri.is_empty() && contains(&uri, query, case_sensitive).is_some() {
                     Some(("source_uri", clip_limit(&uri, CLIP)))
                 } else if let Some(prose) = fields.get("prose") {
@@ -425,7 +437,12 @@ where
     };
 
     if let Some(origins) = origins {
-        hits.retain(|h| h.origin.as_deref().map(|o| origins.contains(o)).unwrap_or(false));
+        hits.retain(|h| {
+            h.origin
+                .as_deref()
+                .map(|o| origins.contains(o))
+                .unwrap_or(false)
+        });
     }
     if let Some(approved) = approved {
         hits.retain(|h| h.approved_by.is_some() == approved);

@@ -49,5 +49,8 @@ fn empty_artifact_and_belief_are_rejected() {
         &json!({"type": "artifact-arrived", "payload": {"sha256": real, "size": 12}}),
         "human",
     );
-    assert!(matches!(r, AppendResult::Accept(_)), "non-empty artifact should be accepted");
+    assert!(
+        matches!(r, AppendResult::Accept(_)),
+        "non-empty artifact should be accepted"
+    );
 }

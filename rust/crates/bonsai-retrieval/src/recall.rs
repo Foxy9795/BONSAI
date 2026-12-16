@@ -12,7 +12,7 @@ use std::collections::{HashMap, HashSet};
 use bonsai_projection::fold::Fold;
 
 use crate::corpus::{records, Posting, Record, ScanCorpus, Stats, FIELD_ORDER};
-use crate::search::{make_hit, Hit, matched_chunk, terms_snippet, clip};
+use crate::search::{clip, make_hit, matched_chunk, terms_snippet, Hit};
 use crate::text::tokens;
 
 const K1: f64 = 1.2;
@@ -63,8 +63,7 @@ fn round6(x: f64) -> f64 {
     let kept_frac: i128 = (0..6).fold(0, |acc, i| acc * 10 + frac[i] as i128);
     let int_val: i128 = int_str.parse().unwrap_or(0);
     let scaled = int_val * 1_000_000 + kept_frac;
-    let round_up =
-        first_dropped > 5 || (first_dropped == 5 && (sticky || frac[5] % 2 == 1));
+    let round_up = first_dropped > 5 || (first_dropped == 5 && (sticky || frac[5] % 2 == 1));
     let rounded = scaled + round_up as i128;
     let v = rounded as f64 / 1_000_000.0;
     if neg {
@@ -100,11 +99,7 @@ pub struct RecallResult {
 }
 
 /// Score postings with BM25F; returns scores, not hits.
-pub fn rank(
-    stats: &Stats,
-    postings: &[Posting],
-    terms: &HashSet<String>,
-) -> Vec<Scored> {
+pub fn rank(stats: &Stats, postings: &[Posting], terms: &HashSet<String>) -> Vec<Scored> {
     if stats.documents == 0 || postings.is_empty() {
         return Vec::new();
     }
@@ -145,7 +140,8 @@ pub fn rank(
                 if average <= 0.0 {
                     continue;
                 }
-                let norm = 1.0 - B + B * posting.lengths.get(field).copied().unwrap_or(0) as f64 / average;
+                let norm =
+                    1.0 - B + B * posting.lengths.get(field).copied().unwrap_or(0) as f64 / average;
                 if norm <= 0.0 {
                     continue;
                 }
@@ -175,7 +171,11 @@ pub fn rank(
         let mut matched_field: &'static str = "";
         let mut best = 0.0;
         for field in FIELD_ORDER {
-            let value = contributions.get(anchor).and_then(|m| m.get(field)).copied().unwrap_or(0.0);
+            let value = contributions
+                .get(anchor)
+                .and_then(|m| m.get(field))
+                .copied()
+                .unwrap_or(0.0);
             if value > best {
                 matched_field = field;
                 best = value;
@@ -221,7 +221,11 @@ where
     };
     let (stats, mut postings) = corpus.snapshot(&terms);
     if terms.is_empty() {
-        return RecallResult { results: Vec::new(), stats, analyzer_version: 1 };
+        return RecallResult {
+            results: Vec::new(),
+            stats,
+            analyzer_version: 1,
+        };
     }
 
     if require_all {
@@ -233,7 +237,11 @@ where
     let mut results: Vec<Rated> = Vec::new();
     for item in scored {
         let record: &Record = &item.posting.record;
-        let chunks = record.fields.get(item.matched_field).map(|v| v.as_slice()).unwrap_or(&[]);
+        let chunks = record
+            .fields
+            .get(item.matched_field)
+            .map(|v| v.as_slice())
+            .unwrap_or(&[]);
         let chunk = if chunks.is_empty() {
             String::new()
         } else {

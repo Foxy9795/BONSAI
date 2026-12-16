@@ -108,7 +108,11 @@ fn main() {
     println!("bonsai-viewer listening on {url} (Ctrl+C to stop)");
 
     if cfg.open {
-        let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+        let opener = if cfg!(target_os = "macos") {
+            "open"
+        } else {
+            "xdg-open"
+        };
         let _ = std::process::Command::new(opener).arg(&url).spawn();
     }
 
@@ -283,7 +287,10 @@ fn open_store(path: &std::path::Path) -> Result<Contract, String> {
         return Err(format!("no store at {} (not a directory)", path.display()));
     }
     if !path.join("log.db").exists() {
-        return Err(format!("no log.db in {} — not a bonsai store", path.display()));
+        return Err(format!(
+            "no log.db in {} — not a bonsai store",
+            path.display()
+        ));
     }
     Contract::open_readonly(path)
 }
@@ -351,15 +358,35 @@ fn handle(mut stream: TcpStream, state: &State) {
     }
 
     if method != "GET" {
-        respond(&mut stream, "405 Method Not Allowed", "text/plain; charset=utf-8", b"only GET is supported");
+        respond(
+            &mut stream,
+            "405 Method Not Allowed",
+            "text/plain; charset=utf-8",
+            b"only GET is supported",
+        );
         return;
     }
 
     let (path, query) = split_target(target);
     match path.as_str() {
-        "/" | "/index.html" => respond(&mut stream, "200 OK", "text/html; charset=utf-8", assets::INDEX_HTML.as_bytes()),
-        "/app.js" => respond(&mut stream, "200 OK", "application/javascript; charset=utf-8", assets::APP_JS.as_bytes()),
-        "/app.css" => respond(&mut stream, "200 OK", "text/css; charset=utf-8", assets::APP_CSS.as_bytes()),
+        "/" | "/index.html" => respond(
+            &mut stream,
+            "200 OK",
+            "text/html; charset=utf-8",
+            assets::INDEX_HTML.as_bytes(),
+        ),
+        "/app.js" => respond(
+            &mut stream,
+            "200 OK",
+            "application/javascript; charset=utf-8",
+            assets::APP_JS.as_bytes(),
+        ),
+        "/app.css" => respond(
+            &mut stream,
+            "200 OK",
+            "text/css; charset=utf-8",
+            assets::APP_CSS.as_bytes(),
+        ),
         "/api/trunks" => respond_json(&mut stream, api_trunks(state)),
         "/api/graph" => {
             let trunk = query.get("trunk").map(String::as_str);
@@ -385,7 +412,12 @@ fn handle(mut stream: TcpStream, state: &State) {
             }
         }
         "/api/content" => respond_content(&mut stream, state, &query),
-        _ => respond(&mut stream, "404 Not Found", "text/plain; charset=utf-8", b"not found"),
+        _ => respond(
+            &mut stream,
+            "404 Not Found",
+            "text/plain; charset=utf-8",
+            b"not found",
+        ),
     }
 }
 
@@ -635,7 +667,11 @@ fn api_graph(
     let graph = match focus {
         Some(focus) => match local_graph(&graph, &focus, hops) {
             Some(local) => local,
-            None => return Err(format!("unknown focus {focus:?} — not a node of this graph")),
+            None => {
+                return Err(format!(
+                    "unknown focus {focus:?} — not a node of this graph"
+                ))
+            }
         },
         None => graph,
     };
@@ -777,7 +813,10 @@ mod tests {
 
         let mut hops_only = HashMap::new();
         hops_only.insert("hops".into(), "2".into());
-        assert!(graph_params(&hops_only, None).is_err(), "hops requires focus");
+        assert!(
+            graph_params(&hops_only, None).is_err(),
+            "hops requires focus"
+        );
 
         let mut bad_hops = HashMap::new();
         bad_hops.insert("focus".into(), "topic:x".into());

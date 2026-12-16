@@ -23,8 +23,8 @@ use serde_json::Value;
 use crate::authority::{effective_policy, policy_decision, Policy};
 use crate::cas::Cas;
 use crate::events::{
-    content_id, identity_projection, primary_reason, validate_event, ApprovalRole,
-    EdgeRelation, EventType, FactKind, LinkRelation, Preset, RejectReason, WithdrawReason,
+    content_id, identity_projection, primary_reason, validate_event, ApprovalRole, EdgeRelation,
+    EventType, FactKind, LinkRelation, Preset, RejectReason, WithdrawReason,
 };
 use crate::identity::{
     canonical_json, claim_id, normalize_json, py_repr_str, py_repr_value, sha256_hex,
@@ -44,15 +44,11 @@ CREATE TABLE IF NOT EXISTS events (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_events_hash ON events(hash);
 ";
 
-const SELECT: &str =
-    "SELECT seq, type, payload, author, prev_hash, hash, created_at FROM events";
+const SELECT: &str = "SELECT seq, type, payload, author, prev_hash, hash, created_at FROM events";
 
 /// The store's high-water event seq, read without opening a full ``Log``.
 pub fn event_count(path: impl AsRef<Path>) -> Result<u64, rusqlite::Error> {
-    let conn = Connection::open_with_flags(
-        path,
-        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
-    )?;
+    let conn = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     let n: i64 = conn.query_row("SELECT COALESCE(MAX(seq), 0) FROM events", [], |r| r.get(0))?;
     Ok(n as u64)
 }
@@ -207,7 +203,11 @@ fn chaining_bytes(
 }
 
 fn reject(reason: RejectReason, detail: impl Into<String>) -> Reject {
-    Reject { reason, detail: Some(detail.into()), proposal: None }
+    Reject {
+        reason,
+        detail: Some(detail.into()),
+        proposal: None,
+    }
 }
 
 /// An advisory write lock that releases on drop (including on unwind), so a
@@ -274,10 +274,7 @@ impl Log {
     pub fn open_readonly(path: impl AsRef<Path>, cas: Cas) -> Result<Log, rusqlite::Error> {
         let path = path.as_ref().to_path_buf();
         let anchor_path = PathBuf::from(format!("{}.head", path.display()));
-        let conn = Connection::open_with_flags(
-            &path,
-            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
-        )?;
+        let conn = Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         let _ = conn.busy_timeout(std::time::Duration::from_secs(5));
         Ok(Log::from_conn(cas, anchor_path, conn, None, false))
     }
@@ -369,12 +366,22 @@ impl Log {
             .and_then(|p| p.get("proposal"))
             .and_then(Value::as_str)
             .is_some();
-        assert!(is_approval && has_proposal, "record_refusal records an approval attempt with a proposal only");
         assert!(
-            matches!(reason, RejectReason::ApprovalLineageStale | RejectReason::ApprovalBatchConflict),
+            is_approval && has_proposal,
+            "record_refusal records an approval attempt with a proposal only"
+        );
+        assert!(
+            matches!(
+                reason,
+                RejectReason::ApprovalLineageStale | RejectReason::ApprovalBatchConflict
+            ),
             "record_refusal is limited to approval preflights"
         );
-        let r = Reject { reason, detail: detail.map(str::to_string), proposal: None };
+        let r = Reject {
+            reason,
+            detail: detail.map(str::to_string),
+            proposal: None,
+        };
         AppendResult::Reject(self.record_refusal_internal(event, author, r))
     }
 
@@ -388,7 +395,11 @@ impl Log {
             }),
             "root",
         );
-        Reject { reason: r.reason, detail: r.detail, proposal: Some(recorded.hash) }
+        Reject {
+            reason: r.reason,
+            detail: r.detail,
+            proposal: Some(recorded.hash),
+        }
     }
 
     /// The gate's checks, without chaining or recording a refusal.
@@ -416,7 +427,12 @@ impl Log {
         }
         let payload = match event.get("payload") {
             Some(p) if p.is_object() => normalize_json(p),
-            _ => return Err(reject(RejectReason::InvalidPayload, "payload must be a dict")),
+            _ => {
+                return Err(reject(
+                    RejectReason::InvalidPayload,
+                    "payload must be a dict",
+                ))
+            }
         };
         let errors = validate_event(type_str, &payload);
         if !errors.is_empty() {
@@ -446,7 +462,10 @@ impl Log {
             if event_type != EventType::ArtifactArrived {
                 return Err(reject(
                     RejectReason::Forbidden,
-                    format!("actor {} may only write artifact-arrived", py_repr_str(author)),
+                    format!(
+                        "actor {} may only write artifact-arrived",
+                        py_repr_str(author)
+                    ),
                 ));
             }
         } else {
@@ -472,7 +491,11 @@ impl Log {
             }
         }
         if let Some((reason, detail)) = self.stateful_check(event_type, &payload, author) {
-            return Err(Reject { reason, detail: Some(detail), proposal: None });
+            return Err(Reject {
+                reason,
+                detail: Some(detail),
+                proposal: None,
+            });
         }
         Ok((event_type, payload))
     }
@@ -508,15 +531,16 @@ impl Log {
                 if payload.get("supersedes").and_then(Value::as_str) == Some(digest) {
                     return Some((
                         RejectReason::SupersedesSelf,
-                        format!("a {} cannot supersede itself: {digest}", event_type.as_str()),
+                        format!(
+                            "a {} cannot supersede itself: {digest}",
+                            event_type.as_str()
+                        ),
                     ));
                 }
                 if let Some(supersedes) = payload.get("supersedes").and_then(Value::as_str) {
                     if author == "agent"
-                        && self.supersedes_not_owned(
-                            supersedes,
-                            event_type == EventType::BeliefAdded,
-                        )
+                        && self
+                            .supersedes_not_owned(supersedes, event_type == EventType::BeliefAdded)
                     {
                         return Some((
                             RejectReason::TargetNotOwned,
@@ -569,7 +593,12 @@ impl Log {
                 // --kind); the grounding is validated and currency-checked
                 // regardless of kind, so a stale cite cannot hide behind a
                 // non-evidence kind.
-                for pointer in payload.get("cites").and_then(Value::as_array).map(|a| a.as_slice()).unwrap_or(&[]) {
+                for pointer in payload
+                    .get("cites")
+                    .and_then(Value::as_array)
+                    .map(|a| a.as_slice())
+                    .unwrap_or(&[])
+                {
                     let hash = pointer.get("hash").and_then(Value::as_str).unwrap_or("");
                     if !self.artifacts.contains_key(hash) {
                         return Some((
@@ -600,13 +629,17 @@ impl Log {
                 let target = payload.get("target").expect("target validated");
                 let target_hash = target.get("hash").and_then(Value::as_str).unwrap_or("");
                 let relation = LinkRelation::from_str(
-                    payload.get("relation").and_then(Value::as_str).unwrap_or(""),
+                    payload
+                        .get("relation")
+                        .and_then(Value::as_str)
+                        .unwrap_or(""),
                 )
                 .expect("relation validated");
                 let live = if relation == LinkRelation::Supports {
                     self.artifacts.contains_key(target_hash)
                 } else {
-                    self.artifacts.contains_key(target_hash) || self.beliefs.contains_key(target_hash)
+                    self.artifacts.contains_key(target_hash)
+                        || self.beliefs.contains_key(target_hash)
                 };
                 if !live {
                     return Some((
@@ -639,17 +672,28 @@ impl Log {
                 if !self.topics.contains(from) || !self.topics.contains(to) {
                     return Some((
                         RejectReason::TopicMissing,
-                        format!("edge endpoints must be existing topics: {}, {}", py_repr_str(from), py_repr_str(to)),
+                        format!(
+                            "edge endpoints must be existing topics: {}, {}",
+                            py_repr_str(from),
+                            py_repr_str(to)
+                        ),
                     ));
                 }
                 let relation = EdgeRelation::from_str(
-                    payload.get("relation").and_then(Value::as_str).unwrap_or(""),
+                    payload
+                        .get("relation")
+                        .and_then(Value::as_str)
+                        .unwrap_or(""),
                 )
                 .expect("relation validated");
                 if relation == EdgeRelation::Subtopic && (from == to || self.reaches(to, from)) {
                     return Some((
                         RejectReason::SubtopicCycle,
-                        format!("subtopic edge would close a cycle: {} -> {}", py_repr_str(from), py_repr_str(to)),
+                        format!(
+                            "subtopic edge would close a cycle: {} -> {}",
+                            py_repr_str(from),
+                            py_repr_str(to)
+                        ),
                     ));
                 }
             }
@@ -720,10 +764,7 @@ impl Log {
             ));
         };
         let is_proposal = proposal.event_type == EventType::RejectedClaim
-            && proposal
-                .payload
-                .get("reason")
-                .and_then(Value::as_str)
+            && proposal.payload.get("reason").and_then(Value::as_str)
                 == Some(RejectReason::ApprovalRequired.as_str());
         if !is_proposal {
             return Some((
@@ -757,10 +798,7 @@ impl Log {
         }
         let proposal = proposal.unwrap();
         let is_proposal = proposal.event_type == EventType::RejectedClaim
-            && proposal
-                .payload
-                .get("reason")
-                .and_then(Value::as_str)
+            && proposal.payload.get("reason").and_then(Value::as_str)
                 == Some(RejectReason::ApprovalRequired.as_str());
         if !is_proposal {
             return Some((
@@ -783,7 +821,11 @@ impl Log {
             ));
         }
         let accepted = accepted.unwrap();
-        let embedded = proposal.payload.get("event").cloned().unwrap_or(Value::Null);
+        let embedded = proposal
+            .payload
+            .get("event")
+            .cloned()
+            .unwrap_or(Value::Null);
         if !embedded.is_object() || accepted.seq <= proposal.seq {
             return Some((
                 RejectReason::ApprovalEventInvalid,
@@ -811,8 +853,7 @@ impl Log {
                 "payload": accepted.payload,
             });
             let embedded_normalized = normalize_json(&embedded);
-            if canonical_json(&accepted_envelope).ok()
-                != canonical_json(&embedded_normalized).ok()
+            if canonical_json(&accepted_envelope).ok() != canonical_json(&embedded_normalized).ok()
             {
                 return Some((
                     RejectReason::ApprovalEventInvalid,
@@ -833,7 +874,8 @@ impl Log {
                 EventType::from_str(embedded_type),
                 Some(EventType::ArtifactArrived) | Some(EventType::BeliefAdded)
             ) {
-                let pool = if EventType::from_str(embedded_type) == Some(EventType::ArtifactArrived) {
+                let pool = if EventType::from_str(embedded_type) == Some(EventType::ArtifactArrived)
+                {
                     &self.artifact_superseded_by
                 } else {
                     &self.belief_superseded_by
@@ -854,15 +896,13 @@ impl Log {
         } else if EventType::from_str(embedded_type) == Some(EventType::ArtifactArrived) {
             if let Some(uri) = embedded_payload.get("source_uri").and_then(Value::as_str) {
                 let own_digest = embedded_payload.get("sha256").and_then(Value::as_str);
-                if self.newer_uri_version(
-                    uri,
-                    proposal.seq,
-                    own_digest,
-                    &accepted.hash,
-                ) {
+                if self.newer_uri_version(uri, proposal.seq, own_digest, &accepted.hash) {
                     return Some((
                         RejectReason::ApprovalLineageStale,
-                        format!("the document {} gained a version after this proposal", py_repr_str(uri)),
+                        format!(
+                            "the document {} gained a version after this proposal",
+                            py_repr_str(uri)
+                        ),
                     ));
                 }
             }
@@ -901,7 +941,11 @@ impl Log {
             ));
         }
         if embedded_type == EventType::ArtifactArrived
-            && embedded_payload.get("source_uri").and_then(Value::as_str).unwrap_or("").is_empty()
+            && embedded_payload
+                .get("source_uri")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .is_empty()
         {
             return Some((
                 RejectReason::ApprovalEventInvalid,
@@ -977,7 +1021,9 @@ impl Log {
             let scarred = self.scarred_content[digest].iter().min().cloned().unwrap();
             return Some((
                 RejectReason::ScarConflict,
-                format!("this content was withdrawn as false ({scarred}); add `rescinds` to reverse it"),
+                format!(
+                    "this content was withdrawn as false ({scarred}); add `rescinds` to reverse it"
+                ),
             ));
         }
         if !key.is_empty() && self.scarred_keys.contains_key(&key) {
@@ -1017,7 +1063,10 @@ impl Log {
     }
 
     fn mirror_check(&self, payload: &Value) -> Option<(RejectReason, String)> {
-        let uri = payload.get("source_uri").and_then(Value::as_str).unwrap_or("");
+        let uri = payload
+            .get("source_uri")
+            .and_then(Value::as_str)
+            .unwrap_or("");
         if uri.is_empty() {
             return Some((
                 RejectReason::Forbidden,
@@ -1034,7 +1083,10 @@ impl Log {
             if !self.is_version_of(supersedes, uri) {
                 return Some((
                     RejectReason::Forbidden,
-                    format!("the mirror may only supersede a version of {}", py_repr_str(uri)),
+                    format!(
+                        "the mirror may only supersede a version of {}",
+                        py_repr_str(uri)
+                    ),
                 ));
             }
         }
@@ -1060,7 +1112,11 @@ impl Log {
     }
 
     fn supersedes_not_owned(&self, digest: &str, belief: bool) -> bool {
-        let pool = if belief { &self.beliefs } else { &self.artifacts };
+        let pool = if belief {
+            &self.beliefs
+        } else {
+            &self.artifacts
+        };
         let Some(hashes) = pool.get(digest) else {
             return false;
         };
@@ -1081,7 +1137,10 @@ impl Log {
     fn reaches(&self, source: &str, target: &str) -> bool {
         let mut children: HashMap<&str, Vec<&str>> = HashMap::new();
         for (parent, child) in &self.edges {
-            children.entry(parent.as_str()).or_default().push(child.as_str());
+            children
+                .entry(parent.as_str())
+                .or_default()
+                .push(child.as_str());
         }
         let mut seen = HashSet::from([source]);
         let mut stack = vec![source];
@@ -1098,8 +1157,16 @@ impl Log {
         false
     }
 
-    fn successor_digests(&self, event_hashes: HashSet<String>, accepted: &Event) -> HashSet<String> {
-        let accepted_digest = accepted.payload.get("sha256").and_then(Value::as_str).unwrap_or("");
+    fn successor_digests(
+        &self,
+        event_hashes: HashSet<String>,
+        accepted: &Event,
+    ) -> HashSet<String> {
+        let accepted_digest = accepted
+            .payload
+            .get("sha256")
+            .and_then(Value::as_str)
+            .unwrap_or("");
         let mut digests = HashSet::new();
         for event_hash in event_hashes {
             if event_hash == accepted.hash {
@@ -1157,7 +1224,11 @@ impl Log {
             }
             if (event.seq as i64) > latest_seq {
                 latest_seq = event.seq as i64;
-                latest_digest = event.payload.get("sha256").and_then(Value::as_str).map(str::to_string);
+                latest_digest = event
+                    .payload
+                    .get("sha256")
+                    .and_then(Value::as_str)
+                    .map(str::to_string);
             }
         }
         latest_digest
@@ -1209,7 +1280,12 @@ impl Log {
         let descendants = self.live_descendants(digest);
         if !descendants.is_empty() {
             // Cap the detail: it is embedded verbatim in the chained refusal.
-            let mut listed = descendants.iter().take(3).cloned().collect::<Vec<_>>().join(", ");
+            let mut listed = descendants
+                .iter()
+                .take(3)
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(", ");
             if descendants.len() > 3 {
                 listed.push_str(&format!(" …(+{} more)", descendants.len() - 3));
             }
@@ -1294,12 +1370,19 @@ impl Log {
         }
         let digest = target.payload["sha256"].as_str().unwrap_or("").to_string();
         self.scarred_events.insert(target_hash.to_string());
-        self.scarred_content.entry(digest.clone()).or_default().insert(target_hash.to_string());
+        self.scarred_content
+            .entry(digest.clone())
+            .or_default()
+            .insert(target_hash.to_string());
         let seq_prior = self.scarred_seq.get(target_hash).copied().unwrap_or(0);
-        self.scarred_seq.insert(target_hash.to_string(), seq.max(seq_prior));
+        self.scarred_seq
+            .insert(target_hash.to_string(), seq.max(seq_prior));
         let key = self.claim_key_for(&digest);
         if !key.is_empty() {
-            self.scarred_keys.entry(key).or_default().insert(target_hash.to_string());
+            self.scarred_keys
+                .entry(key)
+                .or_default()
+                .insert(target_hash.to_string());
         }
     }
 
@@ -1355,9 +1438,16 @@ impl Log {
         let head = self.head();
         let seq = head.as_ref().map(|h| h.seq + 1).unwrap_or(1);
         let prev_hash = head.as_ref().map(|h| h.hash.clone()).unwrap_or_default();
-        let hash = sha256_hex(&chaining_bytes(seq, event_type.as_str(), payload, &prev_hash, author));
+        let hash = sha256_hex(&chaining_bytes(
+            seq,
+            event_type.as_str(),
+            payload,
+            &prev_hash,
+            author,
+        ));
         let created_at = utc_timestamp();
-        let payload_text = String::from_utf8(canonical_json(payload).expect("canonical")).expect("utf8");
+        let payload_text =
+            String::from_utf8(canonical_json(payload).expect("canonical")).expect("utf8");
         self.conn
             .execute(
                 "INSERT INTO events (seq, type, payload, author, prev_hash, hash, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
@@ -1379,7 +1469,9 @@ impl Log {
 
     fn write_anchor(&self, seq: u64, hash: &str) {
         let data = canonical_json(&serde_json::json!({"seq": seq, "hash": hash})).expect("anchor");
-        let tmp = self.anchor_path.with_file_name(format!(".head-{}", std::process::id()));
+        let tmp = self
+            .anchor_path
+            .with_file_name(format!(".head-{}", std::process::id()));
         std::fs::write(&tmp, &data).expect("write anchor tmp");
         std::fs::rename(&tmp, &self.anchor_path).expect("rename anchor");
         #[cfg(unix)]
@@ -1465,7 +1557,10 @@ impl Log {
         match event.event_type {
             EventType::ArtifactArrived => {
                 let digest = payload["sha256"].as_str().unwrap_or("").to_string();
-                self.artifacts.entry(digest.clone()).or_default().insert(event.hash.clone());
+                self.artifacts
+                    .entry(digest.clone())
+                    .or_default()
+                    .insert(event.hash.clone());
                 if let Some(supersedes) = payload.get("supersedes").and_then(Value::as_str) {
                     self.artifact_superseded_by
                         .entry(supersedes.to_string())
@@ -1481,7 +1576,10 @@ impl Log {
             }
             EventType::BeliefAdded => {
                 let digest = payload["sha256"].as_str().unwrap_or("").to_string();
-                self.beliefs.entry(digest.clone()).or_default().insert(event.hash.clone());
+                self.beliefs
+                    .entry(digest.clone())
+                    .or_default()
+                    .insert(event.hash.clone());
                 if let Some(supersedes) = payload.get("supersedes").and_then(Value::as_str) {
                     self.belief_superseded_by
                         .entry(supersedes.to_string())
@@ -1494,8 +1592,9 @@ impl Log {
                 }
             }
             EventType::FactAdded | EventType::FactReplaced => {
-                let kind = FactKind::from_str(payload.get("kind").and_then(Value::as_str).unwrap_or(""))
-                    .expect("fact kind");
+                let kind =
+                    FactKind::from_str(payload.get("kind").and_then(Value::as_str).unwrap_or(""))
+                        .expect("fact kind");
                 let claim = payload["claim"].as_str().unwrap_or("");
                 match kind {
                     FactKind::Value | FactKind::Choice => {
@@ -1505,7 +1604,10 @@ impl Log {
                             .insert(event.hash.clone());
                     }
                     FactKind::Track => {
-                        self.tracked.entry(claim.to_string()).or_default().insert(event.hash.clone());
+                        self.tracked
+                            .entry(claim.to_string())
+                            .or_default()
+                            .insert(event.hash.clone());
                     }
                     _ => {}
                 }
@@ -1515,7 +1617,9 @@ impl Log {
                 self.topics.insert(id);
             }
             EventType::Edge => {
-                if payload.get("relation").and_then(Value::as_str) == Some(EdgeRelation::Subtopic.as_str()) {
+                if payload.get("relation").and_then(Value::as_str)
+                    == Some(EdgeRelation::Subtopic.as_str())
+                {
                     let from = payload["from"].as_str().unwrap_or("").to_string();
                     let to = payload["to"].as_str().unwrap_or("").to_string();
                     self.edges.insert((from, to));
@@ -1524,7 +1628,9 @@ impl Log {
             EventType::Withdraw => {
                 let target = payload["target"].as_str().unwrap_or("").to_string();
                 self.unapply(&target);
-                if payload.get("reason").and_then(Value::as_str) == Some(WithdrawReason::False.as_str()) {
+                if payload.get("reason").and_then(Value::as_str)
+                    == Some(WithdrawReason::False.as_str())
+                {
                     self.record_scar(&target, event.seq);
                 }
             }
@@ -1570,8 +1676,9 @@ impl Log {
                 }
             }
             EventType::FactAdded | EventType::FactReplaced => {
-                let kind = FactKind::from_str(payload.get("kind").and_then(Value::as_str).unwrap_or(""))
-                    .expect("fact kind");
+                let kind =
+                    FactKind::from_str(payload.get("kind").and_then(Value::as_str).unwrap_or(""))
+                        .expect("fact kind");
                 let claim = payload["claim"].as_str().unwrap_or("");
                 match kind {
                     FactKind::Value | FactKind::Choice => {
@@ -1588,7 +1695,9 @@ impl Log {
                 self.topics.remove(&id);
             }
             EventType::Edge => {
-                if payload.get("relation").and_then(Value::as_str) == Some(EdgeRelation::Subtopic.as_str()) {
+                if payload.get("relation").and_then(Value::as_str)
+                    == Some(EdgeRelation::Subtopic.as_str())
+                {
                     let from = payload["from"].as_str().unwrap_or("").to_string();
                     let to = payload["to"].as_str().unwrap_or("").to_string();
                     self.edges.remove(&(from, to));
@@ -1636,7 +1745,14 @@ impl Log {
             let Ok(payload) = serde_json::from_str::<Value>(&payload_text) else {
                 return false;
             };
-            if sha256_hex(&chaining_bytes(seq, &type_, &payload, &stored_prev, &author)) != stored_hash {
+            if sha256_hex(&chaining_bytes(
+                seq,
+                &type_,
+                &payload,
+                &stored_prev,
+                &author,
+            )) != stored_hash
+            {
                 return false;
             }
             prev_hash = stored_hash.clone();
@@ -1669,7 +1785,12 @@ impl Log {
         self.events()
             .into_iter()
             .filter(|e| e.event_type == EventType::Withdraw)
-            .filter_map(|e| e.payload.get("target").and_then(Value::as_str).map(str::to_string))
+            .filter_map(|e| {
+                e.payload
+                    .get("target")
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+            })
             .collect()
     }
 
@@ -1696,34 +1817,42 @@ impl Log {
 
     pub fn get_by_hash(&self, event_hash: &str) -> Option<Event> {
         self.conn
-            .query_row(&format!("{SELECT} WHERE hash = ?1"), params![event_hash], |row| {
-                Ok((
-                    row.get::<_, i64>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, String>(2)?,
-                    row.get::<_, String>(3)?,
-                    row.get::<_, String>(4)?,
-                    row.get::<_, String>(5)?,
-                    row.get::<_, String>(6)?,
-                ))
-            })
+            .query_row(
+                &format!("{SELECT} WHERE hash = ?1"),
+                params![event_hash],
+                |row| {
+                    Ok((
+                        row.get::<_, i64>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                        row.get::<_, String>(3)?,
+                        row.get::<_, String>(4)?,
+                        row.get::<_, String>(5)?,
+                        row.get::<_, String>(6)?,
+                    ))
+                },
+            )
             .ok()
             .map(Self::to_event)
     }
 
     pub fn event_at(&self, seq: u64) -> Option<Event> {
         self.conn
-            .query_row(&format!("{SELECT} WHERE seq = ?1"), params![seq as i64], |row| {
-                Ok((
-                    row.get::<_, i64>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, String>(2)?,
-                    row.get::<_, String>(3)?,
-                    row.get::<_, String>(4)?,
-                    row.get::<_, String>(5)?,
-                    row.get::<_, String>(6)?,
-                ))
-            })
+            .query_row(
+                &format!("{SELECT} WHERE seq = ?1"),
+                params![seq as i64],
+                |row| {
+                    Ok((
+                        row.get::<_, i64>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                        row.get::<_, String>(3)?,
+                        row.get::<_, String>(4)?,
+                        row.get::<_, String>(5)?,
+                        row.get::<_, String>(6)?,
+                    ))
+                },
+            )
             .ok()
             .map(Self::to_event)
     }

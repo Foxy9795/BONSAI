@@ -42,7 +42,13 @@ impl Violation {
         }
     }
     fn sort_key(&self) -> (u8, &str, &str) {
-        let rank = if self.severity == ERROR { 0 } else if self.severity == WARNING { 1 } else { 2 };
+        let rank = if self.severity == ERROR {
+            0
+        } else if self.severity == WARNING {
+            1
+        } else {
+            2
+        };
         (rank, self.code.as_str(), self.subject.as_str())
     }
 }
@@ -122,11 +128,19 @@ fn ambiguous_violation(topic_id: &str, topic_filings: &[SchemaFiling]) -> Option
         .iter()
         .map(|f| f.head[..f.head.len().min(12)].to_string())
         .collect();
-    let what = if forked { "one document forked into" } else { "unrelated" };
+    let what = if forked {
+        "one document forked into"
+    } else {
+        "unrelated"
+    };
     Some(Violation::error(
         "schema-ambiguous",
         topic_id,
-        &format!("{} schema heads ({what}: {})", topic_filings.len(), heads.join(", ")),
+        &format!(
+            "{} schema heads ({what}: {})",
+            topic_filings.len(),
+            heads.join(", ")
+        ),
     ))
 }
 
@@ -256,8 +270,11 @@ fn document_forks(folded: &Fold) -> Vec<Violation> {
 /// carries a required `reasonText`, but `cite`-style links to the decision or
 /// source that justifies it are optional — so a hit is a *hint*, not an error.
 fn choice_uncited(folded: &Fold) -> Vec<Violation> {
-    let cited: std::collections::HashSet<&str> =
-        folded.links.iter().map(|link| link.claim.as_str()).collect();
+    let cited: std::collections::HashSet<&str> = folded
+        .links
+        .iter()
+        .map(|link| link.claim.as_str())
+        .collect();
     let mut violations = Vec::new();
     for ((kind, _claim_id), fact) in &folded.facts {
         if *kind != FactKind::Choice {
@@ -269,7 +286,10 @@ fn choice_uncited(folded: &Fold) -> Vec<Violation> {
         violations.push(Violation::warning(
             "choice-uncited",
             &fact.claim_id,
-            &format!("choice {:?} has no link grounding its reasoning", fact.claim),
+            &format!(
+                "choice {:?} has no link grounding its reasoning",
+                fact.claim
+            ),
         ));
     }
     violations
@@ -282,19 +302,31 @@ fn batch_findings(log: &Log, limit_seq: u64) -> Vec<Violation> {
         if event.event_type != EventType::Approval || event.seq > limit_seq {
             continue;
         }
-        let Some(token) = event.payload.get("batch").and_then(serde_json::Value::as_str) else {
+        let Some(token) = event
+            .payload
+            .get("batch")
+            .and_then(serde_json::Value::as_str)
+        else {
             continue;
         };
-        let accepted_hash = event.payload.get("event").and_then(serde_json::Value::as_str).unwrap_or("");
+        let accepted_hash = event
+            .payload
+            .get("event")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("");
         let accepted_type = log
             .get_by_hash(accepted_hash)
             .map(|e| e.event_type.as_str().to_string())
             .unwrap_or_else(|| "?".to_string());
-        groups
-            .entry(token.to_string())
-            .or_default()
-            .push((event.payload["proposal"].as_str().unwrap_or("").to_string(), accepted_type));
-        if let Some(size) = event.payload.get("batch_size").and_then(serde_json::Value::as_i64) {
+        groups.entry(token.to_string()).or_default().push((
+            event.payload["proposal"].as_str().unwrap_or("").to_string(),
+            accepted_type,
+        ));
+        if let Some(size) = event
+            .payload
+            .get("batch_size")
+            .and_then(serde_json::Value::as_i64)
+        {
             planned.insert(token.to_string(), size);
         }
     }
@@ -308,7 +340,11 @@ fn batch_findings(log: &Log, limit_seq: u64) -> Vec<Violation> {
             violations.push(Violation::error(
                 "batch-type-mismatch",
                 token,
-                &format!("{} event types share one batch token: {}", types.len(), types.join(", ")),
+                &format!(
+                    "{} event types share one batch token: {}",
+                    types.len(),
+                    types.join(", ")
+                ),
             ));
         }
         if let Some(expected) = planned.get(token) {
@@ -346,9 +382,7 @@ pub fn check(folded: &Fold, log: Option<&Log>) -> Vec<Violation> {
 
 /// The per-topic schema check: exactly one schema document, or a report.
 pub fn check_topic(folded: &Fold, topic_id: &str) -> Vec<Violation> {
-    let filings = schema_filings(folded)
-        .remove(topic_id)
-        .unwrap_or_default();
+    let filings = schema_filings(folded).remove(topic_id).unwrap_or_default();
     if filings.is_empty() {
         return vec![Violation::warning(
             "topic-schema-missing",
@@ -392,9 +426,10 @@ mod tests {
     #[test]
     fn uncited_choice_is_flagged() {
         let mut folded = Fold::default();
-        folded
-            .facts
-            .insert((FactKind::Choice, "cid-a".into()), choice("cid-a", "release strategy"));
+        folded.facts.insert(
+            (FactKind::Choice, "cid-a".into()),
+            choice("cid-a", "release strategy"),
+        );
         let hits = choice_hits(&folded);
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].severity, "warning");
@@ -405,9 +440,10 @@ mod tests {
     #[test]
     fn cited_choice_is_quiet() {
         let mut folded = Fold::default();
-        folded
-            .facts
-            .insert((FactKind::Choice, "cid-a".into()), choice("cid-a", "release strategy"));
+        folded.facts.insert(
+            (FactKind::Choice, "cid-a".into()),
+            choice("cid-a", "release strategy"),
+        );
         folded.links.push(Link {
             claim: "cid-a".into(),
             target: Span::new("ab".repeat(32), 0, 2).unwrap(),
@@ -431,9 +467,10 @@ mod tests {
     #[test]
     fn link_to_another_claim_does_not_satisfy() {
         let mut folded = Fold::default();
-        folded
-            .facts
-            .insert((FactKind::Choice, "cid-a".into()), choice("cid-a", "release strategy"));
+        folded.facts.insert(
+            (FactKind::Choice, "cid-a".into()),
+            choice("cid-a", "release strategy"),
+        );
         folded.links.push(Link {
             claim: "cid-other".into(),
             target: Span::new("cd".repeat(32), 0, 1).unwrap(),

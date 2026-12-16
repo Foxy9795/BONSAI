@@ -59,11 +59,9 @@ fn a_nested_uri_is_not_the_root() {
     let (mut log, cas) = open("nested");
     arrive_schema(&mut log, &cas, "# topic schema\n", "demo/topic/_root.md");
     let folded = fold(&log, None);
-    assert!(
-        schema_for(&folded, "_root")
-            .expect("no ambiguity")
-            .is_none()
-    );
+    assert!(schema_for(&folded, "_root")
+        .expect("no ambiguity")
+        .is_none());
 }
 
 #[test]

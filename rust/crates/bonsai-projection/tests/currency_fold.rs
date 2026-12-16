@@ -9,7 +9,10 @@ use serde_json::json;
 
 fn open(name: &str) -> (Log, Cas) {
     let mut p = std::env::temp_dir();
-    p.push(format!("bonsai-rs-fold-currency-{}-{name}", std::process::id()));
+    p.push(format!(
+        "bonsai-rs-fold-currency-{}-{name}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&p);
     std::fs::create_dir_all(&p).unwrap();
     let cas = Cas::local(p.join("cas"));
@@ -24,7 +27,13 @@ fn accept(r: AppendResult) -> String {
     }
 }
 
-fn arrive(log: &mut Log, cas: &Cas, text: &str, uri: Option<&str>, supersedes: Option<&str>) -> String {
+fn arrive(
+    log: &mut Log,
+    cas: &Cas,
+    text: &str,
+    uri: Option<&str>,
+    supersedes: Option<&str>,
+) -> String {
     let digest = cas.put(text.as_bytes());
     let mut payload = json!({"sha256": digest, "size": text.len()});
     if let Some(u) = uri {
@@ -33,12 +42,19 @@ fn arrive(log: &mut Log, cas: &Cas, text: &str, uri: Option<&str>, supersedes: O
     if let Some(s) = supersedes {
         payload["supersedes"] = json!(s);
     }
-    accept(log.append(&json!({"type": "artifact-arrived", "payload": payload}), "human"));
+    accept(log.append(
+        &json!({"type": "artifact-arrived", "payload": payload}),
+        "human",
+    ));
     digest
 }
 
 fn current(log: &Log, digest: &str) -> bool {
-    fold(log, None).artifacts.get(digest).map(|a| a.current).unwrap_or(false)
+    fold(log, None)
+        .artifacts
+        .get(digest)
+        .map(|a| a.current)
+        .unwrap_or(false)
 }
 
 #[test]
@@ -63,7 +79,10 @@ fn fold_currency_matches_the_gate_rule() {
         &json!({"type": "withdraw", "payload": {"target": d2_event, "reason": "replaced"}}),
         "human",
     ));
-    assert!(!current(&log, &d1), "a middle withdrawal must not resurrect the ancestor");
+    assert!(
+        !current(&log, &d1),
+        "a middle withdrawal must not resurrect the ancestor"
+    );
     assert!(current(&log, &d3));
 
     // Withdrawing the successor restores the head.
@@ -85,7 +104,10 @@ fn belief(log: &mut Log, cas: &Cas, text: &str, supersedes: Option<&str>) -> Str
     if let Some(s) = supersedes {
         payload["supersedes"] = json!(s);
     }
-    accept(log.append(&json!({"type": "belief-added", "payload": payload}), "human"));
+    accept(log.append(
+        &json!({"type": "belief-added", "payload": payload}),
+        "human",
+    ));
     digest
 }
 
@@ -142,7 +164,11 @@ fn stale_evidence_names_an_actionable_fork_head() {
     assert_eq!(rows[0]["disposition"], "re-cite");
     let heads = rows[0]["current_heads"].as_array().unwrap();
     assert_eq!(heads.len(), 1, "{report}");
-    assert_ne!(heads[0].as_str().unwrap(), v1, "the stale version must not be the head");
+    assert_ne!(
+        heads[0].as_str().unwrap(),
+        v1,
+        "the stale version must not be the head"
+    );
     assert_eq!(
         heads[0].as_str().unwrap(),
         folded.uri_latest["vault/f.md"].1

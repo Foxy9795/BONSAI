@@ -24,12 +24,18 @@ fn conformance_dir() -> PathBuf {
             return c;
         }
     }
-    panic!("conformance directory not found from {}", manifest.display());
+    panic!(
+        "conformance directory not found from {}",
+        manifest.display()
+    );
 }
 
 fn temp_store(name: &str) -> PathBuf {
     let mut p = std::env::temp_dir();
-    p.push(format!("bonsai-rs-conformance-{}-{name}", std::process::id()));
+    p.push(format!(
+        "bonsai-rs-conformance-{}-{name}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&p);
     std::fs::create_dir_all(&p).expect("create temp store");
     p
@@ -73,10 +79,9 @@ fn substitute(v: &Value, ctx: &Ctx) -> Value {
 }
 
 fn run(path: &Path) -> Value {
-    let scenario: Value = serde_json::from_str(
-        &std::fs::read_to_string(path).expect("read scenario"),
-    )
-    .expect("scenario JSON");
+    let scenario: Value =
+        serde_json::from_str(&std::fs::read_to_string(path).expect("read scenario"))
+            .expect("scenario JSON");
     let work = temp_store(&path.file_stem().unwrap().to_string_lossy());
     let cas = Cas::local(work.join("cas"));
     let mut log = Log::new(work.join("log.db"), cas.clone());
@@ -84,14 +89,23 @@ fn run(path: &Path) -> Value {
 
     if let Some(blobs) = scenario.get("blobs").and_then(Value::as_object) {
         for (name, spec) in blobs {
-            let data = spec.as_str().expect("scenario blob is a string").as_bytes().to_vec();
+            let data = spec
+                .as_str()
+                .expect("scenario blob is a string")
+                .as_bytes()
+                .to_vec();
             let digest = cas.put(&data);
             ctx.blob.insert(name.clone(), digest);
         }
     }
 
     let mut steps = Vec::new();
-    for step in scenario.get("steps").and_then(Value::as_array).map(|a| a.as_slice()).unwrap_or(&[]) {
+    for step in scenario
+        .get("steps")
+        .and_then(Value::as_array)
+        .map(|a| a.as_slice())
+        .unwrap_or(&[])
+    {
         let label = step.get("label").cloned().unwrap_or(Value::Null);
         let label_str = label.as_str().map(str::to_string);
         let author = substitute(&step["author"], &ctx);
@@ -165,7 +179,11 @@ fn substrate_reproduces_step_goldens() {
     let mut checked = 0;
     let mut failures = Vec::new();
     for scenario_path in scenarios {
-        let name = scenario_path.file_stem().unwrap().to_string_lossy().to_string();
+        let name = scenario_path
+            .file_stem()
+            .unwrap()
+            .to_string_lossy()
+            .to_string();
         let golden_path = dir.join("goldens").join(format!("{name}.golden.json"));
         let golden: Value =
             serde_json::from_str(&std::fs::read_to_string(&golden_path).expect("read golden"))
@@ -183,7 +201,11 @@ fn substrate_reproduces_step_goldens() {
                 }
             }
             if cur.len() != gold.len() {
-                mismatches.push(format!("steps length: rust {} vs golden {}", cur.len(), gold.len()));
+                mismatches.push(format!(
+                    "steps length: rust {} vs golden {}",
+                    cur.len(),
+                    gold.len()
+                ));
             }
         }
         if !canon_eq(&current["head"], &golden["head"]) {

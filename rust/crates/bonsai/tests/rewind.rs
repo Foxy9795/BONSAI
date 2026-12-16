@@ -10,11 +10,8 @@ static COUNTER: AtomicU32 = AtomicU32::new(0);
 
 fn temp_env() -> (PathBuf, PathBuf) {
     let n = COUNTER.fetch_add(1, Ordering::SeqCst);
-    let base = std::env::temp_dir().join(format!(
-        "bonsai-rewind-test-{}-{}",
-        std::process::id(),
-        n
-    ));
+    let base =
+        std::env::temp_dir().join(format!("bonsai-rewind-test-{}-{}", std::process::id(), n));
     let _ = fs::remove_dir_all(&base);
     let store = base.join("store");
     let cfg = base.join("cfg");
@@ -71,7 +68,14 @@ fn refresh_detects_rollback_and_fork_and_rewind_records_them() {
     fs::write(&file, b"version one").unwrap();
     let (code, out, err) = run(
         &cfg,
-        &["--trunk", "t1", "--author", "human", "track", file.to_str().unwrap()],
+        &[
+            "--trunk",
+            "t1",
+            "--author",
+            "human",
+            "track",
+            file.to_str().unwrap(),
+        ],
     );
     assert_eq!(code, 0, "{out}{err}");
     let (code, out, err) = run(&cfg, &["--trunk", "t1", "--author", "human", "refresh"]);
@@ -94,10 +98,16 @@ fn refresh_detects_rollback_and_fork_and_rewind_records_them() {
     assert!(out.contains("rollback"), "{out}");
     let unchanged = current_versions(&cfg);
     assert_eq!(unchanged.len(), 1);
-    assert_eq!(unchanged[0].0, v2[0].0, "a refused rollback must not move the head");
+    assert_eq!(
+        unchanged[0].0, v2[0].0,
+        "a refused rollback must not move the head"
+    );
 
     // rewind records it: the older version is current again.
-    let (code, out, err) = run(&cfg, &["--trunk", "t1", "--author", "human", "rewind", "vault/x.md"]);
+    let (code, out, err) = run(
+        &cfg,
+        &["--trunk", "t1", "--author", "human", "rewind", "vault/x.md"],
+    );
     assert_eq!(code, 0, "{out}{err}");
     assert!(out.contains("rewound"), "{out}");
     let rewound = current_versions(&cfg);
@@ -114,8 +124,15 @@ fn refresh_detects_rollback_and_fork_and_rewind_records_them() {
     let (code, out, err) = run(
         &cfg,
         &[
-            "--trunk", "t1", "--author", "human", "arrive",
-            file.to_str().unwrap(), "--uri", "vault/x.md", "--no-supersede",
+            "--trunk",
+            "t1",
+            "--author",
+            "human",
+            "arrive",
+            file.to_str().unwrap(),
+            "--uri",
+            "vault/x.md",
+            "--no-supersede",
         ],
     );
     assert_eq!(code, 0, "{out}{err}");
@@ -127,7 +144,10 @@ fn refresh_detects_rollback_and_fork_and_rewind_records_them() {
     assert!(out.contains("rollback"), "{out}");
 
     // rewind heals the fork: exactly one current version, the file's.
-    let (code, out, err) = run(&cfg, &["--trunk", "t1", "--author", "human", "rewind", "vault/x.md"]);
+    let (code, out, err) = run(
+        &cfg,
+        &["--trunk", "t1", "--author", "human", "rewind", "vault/x.md"],
+    );
     assert_eq!(code, 0, "{out}{err}");
     let healed = current_versions(&cfg);
     assert_eq!(healed.len(), 1, "{healed:?}");

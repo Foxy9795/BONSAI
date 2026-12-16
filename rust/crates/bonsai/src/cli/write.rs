@@ -746,7 +746,9 @@ pub fn cmd_cite(
         if historical {
             let reason = text.unwrap_or("").trim();
             if reason.is_empty() {
-                return Err(CliError("--historical requires a non-empty --text reason".into()));
+                return Err(CliError(
+                    "--historical requires a non-empty --text reason".into(),
+                ));
             }
             payload["historical"] = serde_json::json!(true);
             payload["reasonText"] = serde_json::json!(reason);
@@ -1731,7 +1733,9 @@ pub fn cmd_refresh(
             forks.len()
         );
         if !rollbacks.is_empty() {
-            println!("a rollback needs `bonsai rewind <uri>`: the file matches an older stored version");
+            println!(
+                "a rollback needs `bonsai rewind <uri>`: the file matches an older stored version"
+            );
         }
         if !forks.is_empty() {
             println!("a fork needs `bonsai rewind <uri>` after checking the file; multiple versions are live");
@@ -1832,7 +1836,9 @@ pub fn cmd_sync(
             // shape never enters the store through a bulk sync; the file is
             // skipped and reported, the batch continues.
             if let Some(shape) = crate::ops::secret_shape(&data) {
-                eprintln!("skipped {uri}: matches {shape} — redact, or arrive explicitly if intentional");
+                eprintln!(
+                    "skipped {uri}: matches {shape} — redact, or arrive explicitly if intentional"
+                );
                 skipped_secrets += 1;
                 continue;
             }
@@ -2138,7 +2144,11 @@ pub fn cmd_review(root: Option<&str>, trunk: Option<&str>, author_: Option<&str>
                 }
             }
             println!("\n[{}/{}] {label}", i + 1, pending.len());
-            let submitter = e.payload.get("author").and_then(Value::as_str).unwrap_or("?");
+            let submitter = e
+                .payload
+                .get("author")
+                .and_then(Value::as_str)
+                .unwrap_or("?");
             println!(
                 "      proposal {}  (submitted by {submitter})",
                 &e.hash[..12.min(e.hash.len())]
@@ -2152,8 +2162,23 @@ pub fn cmd_review(root: Option<&str>, trunk: Option<&str>, author_: Option<&str>
             match line.trim().chars().next() {
                 Some('a') | Some('A') => {
                     let code = cmd_approve(
-                        root, trunk, author_, Some(e.hash.as_str()), None, None, false, None, None,
-                        None, None, false, None, None, false, None, false,
+                        root,
+                        trunk,
+                        author_,
+                        Some(e.hash.as_str()),
+                        None,
+                        None,
+                        false,
+                        None,
+                        None,
+                        None,
+                        None,
+                        false,
+                        None,
+                        None,
+                        false,
+                        None,
+                        false,
                     );
                     if code == EXIT_OK {
                         approved += 1;
