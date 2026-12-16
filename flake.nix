@@ -102,6 +102,7 @@
             clippy
             rustfmt
             rust-analyzer
+            cargo-deny
           ];
           # rust-analyzer needs the stdlib source for completions.
           RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";

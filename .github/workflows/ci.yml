@@ -42,3 +42,30 @@ jobs:
 
       - name: cargo fmt --check
         run: cd rust && nix develop --command cargo fmt --check
+
+  deny:
+    name: cargo deny
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32.1.1
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            keep-env-derivations = true
+            keep-outputs = true
+
+      - name: Restore and save Nix store
+        uses: nix-community/cache-nix-action@v7.0.2
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.lock', 'rust/Cargo.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
+          gc-max-store-size-linux: 4G
+
+      # Audits RustSec advisories, license allow-list, duplicate-version bans,
+      # and crate sources (config: rust/deny.toml).
+      - name: cargo deny check
+        run: cd rust && nix develop --command cargo deny check

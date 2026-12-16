@@ -1,0 +1,70 @@
+# cargo-deny configuration for the bonsai Rust workspace.
+# Run from `rust/`: `cargo deny check` (all four checks must stay green in CI).
+# See docs/supply-chain.md for the policy and how to update dependencies.
+
+[graph]
+# bonsai is developed and shipped for Linux (x86_64 and aarch64); see flake.nix.
+# Pruning to those targets keeps the license/advisory graph limited to crates
+# that can actually be built, while still covering every Linux dependency.
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+]
+
+[advisories]
+# RustSec advisory database. No ignores by default: a vulnerable or yanked
+# dependency must either be upgraded or explicitly ignored with a reason.
+ignore = [
+    # `chrono` is pulled in transitively by rmcp/schemars (the MCP server's
+    # schema support). bonsai does not use chrono directly and its upstream
+    # replacement is tracked separately; re-evaluate on every rmcp bump.
+    { id = "RUSTSEC-2026-0543", reason = "transitive via rmcp/schemars; not used directly, no upgrade path yet" },
+]
+
+[licenses]
+# Permissive licenses only. Any new license requires an explicit policy decision
+# here (and a note in docs/supply-chain.md).
+#
+# Note: r-efi is tri-licensed MIT OR Apache-2.0 OR LGPL-2.1-or-later; the
+# permissive alternatives are accepted by the expression, so LGPL itself is not
+# on the allow list.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "ISC",
+    "Zlib",
+    "Unlicense",
+    "CC0-1.0",
+    "Unicode-3.0",
+]
+confidence-threshold = 0.9
+
+[licenses.private]
+# All workspace crates are `publish = false`; their own license is declared in
+# Cargo.toml and checked by the workspace linter, not as third-party code.
+ignore = true
+
+[bans]
+# Duplicate major versions are visible debt; each exception below is a
+# transitive requirement we cannot remove yet.
+multiple-versions = "deny"
+# Workspace crates are `publish = false`, so path dependencies intentionally
+# carry no version requirement; the crates.io graph has no wildcards.
+wildcards = "allow"
+highlight = "all"
+workspace-default-features = "allow"
+external-default-features = "allow"
+
+skip = [
+    { crate = "bitflags@1.3.2", reason = "inotify 0.9 (via notify 6) still requires bitflags 1; rusqlite uses bitflags 2" },
+    { crate = "mio@0.8.11", reason = "notify 6 depends on mio 0.8; tokio 1 uses mio 1.x" },
+    { crate = "syn@2.0.119", reason = "tracing-attributes (via rmcp) still uses syn 2; the rest of the build uses syn 3" },
+]
+
+[sources]
+# crates.io is the only allowed source. A git dependency must be deliberate:
+# add it to allow-git with a comment explaining why.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

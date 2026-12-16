@@ -106,6 +106,8 @@ The Rust workspace in `rust/` follows a strict one-way dependency stack (`substr
 | `rust/conformance/` | Golden test vectors from the Python reference, replayed by Rust tests |
 | `docs/agent-guide.md` | Agent-facing CLI rules and recipes |
 | `docs/data-safety.md` | Backups, verification, failure modes, and recovery |
+| `docs/supply-chain.md` | Dependency, license, advisory, and flake-input policy |
+| `rust/deny.toml` | `cargo deny` configuration (advisories, licenses, bans, sources) |
 | `SECURITY.md` | Private vulnerability reporting and security model |
 | `docs/releasing.md` | Release model and release checklist |
 | `CHANGELOG.md` | Release history (Keep a Changelog format) |
@@ -134,9 +136,14 @@ cargo build --release       # binary at rust/target/release/bonsai
 cargo test                  # unit tests + conformance gates
 cargo clippy --all-targets
 cargo +1.89.0 build --locked   # verify the MSRV build with rustup
+cargo deny check            # advisories, licenses, duplicate bans, sources
 ```
 
 With Nix, `nix develop -c cargo test` uses the flake's toolchain.
+
+Dependency, license, and supply-chain policy (including how flake inputs are
+updated) is documented in [docs/supply-chain.md](docs/supply-chain.md). The
+`deny.toml` configuration lives in `rust/` and runs in CI on every push and PR.
 
 ## License
 
