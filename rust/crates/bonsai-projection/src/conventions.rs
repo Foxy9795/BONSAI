@@ -266,9 +266,10 @@ fn document_forks(folded: &Fold) -> Vec<Violation> {
     violations
 }
 
-/// Choices whose reasoning no link grounds to a document (D87). A `choice`
-/// carries a required `reasonText`, but `cite`-style links to the decision or
-/// source that justifies it are optional — so a hit is a *hint*, not an error.
+/// Choices whose reasoning no link or inline cite grounds to a document (D87).
+/// A `choice` carries a required `reasonText`; grounding it is optional (a
+/// `link` to the decision or source, or the cites carried inline on the fact
+/// itself) — so a hit is a *hint*, not an error.
 fn choice_uncited(folded: &Fold) -> Vec<Violation> {
     let cited: std::collections::HashSet<&str> = folded
         .links
@@ -283,11 +284,14 @@ fn choice_uncited(folded: &Fold) -> Vec<Violation> {
         if cited.contains(fact.claim_id.as_str()) {
             continue;
         }
+        if fact.cites.as_ref().is_some_and(|cites| !cites.is_empty()) {
+            continue;
+        }
         violations.push(Violation::warning(
             "choice-uncited",
             &fact.claim_id,
             &format!(
-                "choice {:?} has no link grounding its reasoning",
+                "choice {:?} has no link or cite grounding its reasoning",
                 fact.claim
             ),
         ));
@@ -452,6 +456,17 @@ mod tests {
             seq: 2,
             target_kind: None,
         });
+        assert!(choice_hits(&folded).is_empty());
+    }
+
+    #[test]
+    fn choice_with_inline_cites_is_quiet() {
+        let mut folded = Fold::default();
+        let mut fact = choice("cid-a", "release strategy");
+        fact.cites = Some(vec![Span::new("ab".repeat(32), 0, 2).unwrap()]);
+        folded
+            .facts
+            .insert((FactKind::Choice, "cid-a".into()), fact);
         assert!(choice_hits(&folded).is_empty());
     }
 

@@ -10,6 +10,11 @@ ISO 8601 (UTC). See [docs/releasing.md](docs/releasing.md) for the process.
 
 ## [Unreleased]
 
+### Fixed
+
+- `choice-uncited` in `conventions check` accepts a choice fact's inline
+  `cites` as grounding, not only `link` events.
+
 ## [0.1.0] - 2026-12-16
 
 First release of the Rust implementation. The original Python reference remains
