@@ -66,7 +66,7 @@
           # from nothing to a running viewer. `nix run` still executes the CLI
           # via meta.mainProgram = "bonsai".
           default = pkgs.symlinkJoin {
-            name = "bonsai-0.0.0";
+            name = "bonsai-0.1.0";
             paths = [
               bonsai
               bonsai-mcp

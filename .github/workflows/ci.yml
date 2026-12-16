@@ -36,7 +36,7 @@ jobs:
           gc-max-store-size-linux: 4G
 
       # Runs `bonsai-test` (cargo test, incl. conformance vectors) and
-      # `bonsai-clippy` (cargo clippy --all-targets, report-only) from flake.nix.
+      # `bonsai-clippy` (cargo clippy --all-targets with -D warnings) from flake.nix.
       - name: nix flake check
         run: nix flake check -L
 

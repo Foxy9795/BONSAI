@@ -426,7 +426,7 @@ pub fn fold(log: &Log, seq: Option<u64>) -> Fold {
 pub fn fold_events(log: &Log, events: &[Event], seq: Option<u64>) -> Fold {
     let mut events: Vec<Event> = events
         .iter()
-        .filter(|event| seq.map_or(true, |s| event.seq <= s))
+        .filter(|event| seq.is_none_or(|s| event.seq <= s))
         .cloned()
         .collect();
     events.sort_by_key(|event| event.seq);

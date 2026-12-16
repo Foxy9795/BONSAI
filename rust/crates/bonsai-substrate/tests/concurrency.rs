@@ -212,7 +212,7 @@ fn moved_private_store_adopts_setgid_parent_permissions() {
     let home = temp_store("moved-private-home");
     let store = home.join("work");
     let cas = Cas::local(store.join("cas"));
-    let mut log = Log::new(&store.join("log.db"), cas.clone());
+    let mut log = Log::new(store.join("log.db"), cas.clone());
     let digest = cas.put(b"private blob");
     assert!(matches!(
         log.append(
@@ -240,7 +240,7 @@ fn moved_private_store_adopts_setgid_parent_permissions() {
     }
     let moved = parent.join("work");
     std::fs::rename(&store, &moved).expect("move store under setgid parent");
-    let reopened = Log::new(&moved.join("log.db"), Cas::local(moved.join("cas")));
+    let reopened = Log::new(moved.join("log.db"), Cas::local(moved.join("cas")));
     assert!(reopened.verify(), "hash chain must remain valid after move");
 
     for dir in [
