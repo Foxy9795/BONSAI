@@ -202,12 +202,151 @@ fn chaining_bytes(
     canonical_json(&envelope).expect("chaining envelope is canonicalizable")
 }
 
+/// The hash of a chained event: sha256 over its canonical envelope.
+fn chaining_hash(seq: u64, type_: &str, payload: &Value, prev_hash: &str, author: &str) -> String {
+    sha256_hex(&chaining_bytes(seq, type_, payload, prev_hash, author))
+}
+
+/// The `(seq, prev_hash)` a new event links to, from the current chain head.
+fn next_link(head: Option<&Event>) -> (u64, String) {
+    match head {
+        Some(h) => (h.seq + 1, h.hash.clone()),
+        None => (1, String::new()),
+    }
+}
+
+/// Build a chained event for a fixed `created_at` without persisting it.
+fn chained_event(
+    head: Option<&Event>,
+    event_type: EventType,
+    payload: &Value,
+    author: &str,
+    created_at: String,
+) -> Event {
+    let (seq, prev_hash) = next_link(head);
+    let hash = chaining_hash(seq, event_type.as_str(), payload, &prev_hash, author);
+    Event {
+        seq,
+        event_type,
+        payload: payload.clone(),
+        author: author.to_string(),
+        prev_hash,
+        hash,
+        created_at,
+    }
+}
+
 fn reject(reason: RejectReason, detail: impl Into<String>) -> Reject {
     Reject {
         reason,
         detail: Some(detail.into()),
         proposal: None,
     }
+}
+
+/// The stateless tier of the gate: event shape and type, author presence,
+/// payload normalization, structural validation, and canonicalizability. No
+/// store state is consulted, so it is testable without opening a `Log`.
+fn validate_write(event: &Value, author: &str) -> Result<(EventType, Value), Reject> {
+    if !event.is_object() {
+        return Err(reject(RejectReason::InvalidPayload, "event must be a dict"));
+    }
+    let type_value = event.get("type");
+    let type_str = type_value.and_then(Value::as_str).unwrap_or("");
+    let event_type = match EventType::from_str(type_str) {
+        Some(t) => t,
+        None => {
+            let detail = match type_value {
+                None => "unknown event type: None".to_string(),
+                Some(v) => format!("unknown event type: {}", py_repr_value(v)),
+            };
+            return Err(reject(RejectReason::UnknownType, detail));
+        }
+    };
+    if author.is_empty() {
+        return Err(reject(
+            RejectReason::MissingAuthor,
+            "author must be a non-empty string",
+        ));
+    }
+    let payload = match event.get("payload") {
+        Some(p) if p.is_object() => normalize_json(p),
+        _ => {
+            return Err(reject(
+                RejectReason::InvalidPayload,
+                "payload must be a dict",
+            ))
+        }
+    };
+    let errors = validate_event(type_str, &payload);
+    if !errors.is_empty() {
+        let detail = errors
+            .iter()
+            .map(|e| e.message.as_str())
+            .collect::<Vec<_>>()
+            .join("; ");
+        return Err(reject(primary_reason(&errors), detail));
+    }
+    if canonical_json(&payload).is_err() {
+        return Err(reject(
+            RejectReason::InvalidPayload,
+            "payload is not JSON-serializable: non-finite float",
+        ));
+    }
+    Ok((event_type, payload))
+}
+
+/// The authority tier of the gate: whether `author` may write this event type
+/// under `policy`. Pure in the policy and payload; no store state is read.
+fn authorize(
+    policy: &Policy,
+    author: &str,
+    event_type: EventType,
+    payload: &Value,
+) -> Result<(), Reject> {
+    let relation = match event_type {
+        EventType::Edge => payload.get("relation").and_then(Value::as_str),
+        EventType::FactAdded | EventType::FactReplaced => {
+            payload.get("kind").and_then(Value::as_str)
+        }
+        _ => None,
+    };
+    if author == "system" {
+        if event_type != EventType::ArtifactArrived {
+            return Err(reject(
+                RejectReason::Forbidden,
+                format!(
+                    "actor {} may only write artifact-arrived",
+                    py_repr_str(author)
+                ),
+            ));
+        }
+    } else {
+        match policy_decision(policy, author, event_type.as_str(), relation) {
+            None => {
+                return Err(reject(
+                    RejectReason::Forbidden,
+                    format!(
+                        "actor {} may not write {}",
+                        py_repr_str(author),
+                        event_type.as_str()
+                    ),
+                ))
+            }
+            Some("require-approval") => {
+                return Err(reject(
+                    RejectReason::ApprovalRequired,
+                    format!(
+                        "{} by {} requires approval; resubmit as human",
+                        event_type.as_str(),
+                        py_repr_str(author)
+                    ),
+                ))
+            }
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 /// An advisory write lock that releases on drop (including on unwind), so a
@@ -401,92 +540,9 @@ impl Log {
 
     /// The gate's checks, without chaining or recording a refusal.
     fn gate(&mut self, event: &Value, author: &str) -> Result<(EventType, Value), Reject> {
-        if !event.is_object() {
-            return Err(reject(RejectReason::InvalidPayload, "event must be a dict"));
-        }
-        let type_value = event.get("type");
-        let type_str = type_value.and_then(Value::as_str).unwrap_or("");
-        let event_type = match EventType::from_str(type_str) {
-            Some(t) => t,
-            None => {
-                let detail = match type_value {
-                    None => "unknown event type: None".to_string(),
-                    Some(v) => format!("unknown event type: {}", py_repr_value(v)),
-                };
-                return Err(reject(RejectReason::UnknownType, detail));
-            }
-        };
-        if author.is_empty() {
-            return Err(reject(
-                RejectReason::MissingAuthor,
-                "author must be a non-empty string",
-            ));
-        }
-        let payload = match event.get("payload") {
-            Some(p) if p.is_object() => normalize_json(p),
-            _ => {
-                return Err(reject(
-                    RejectReason::InvalidPayload,
-                    "payload must be a dict",
-                ))
-            }
-        };
-        let errors = validate_event(type_str, &payload);
-        if !errors.is_empty() {
-            let detail = errors
-                .iter()
-                .map(|e| e.message.as_str())
-                .collect::<Vec<_>>()
-                .join("; ");
-            return Err(reject(primary_reason(&errors), detail));
-        }
-        if canonical_json(&payload).is_err() {
-            return Err(reject(
-                RejectReason::InvalidPayload,
-                "payload is not JSON-serializable: non-finite float",
-            ));
-        }
-
+        let (event_type, payload) = validate_write(event, author)?;
         self.refresh_policy();
-        let relation = match event_type {
-            EventType::Edge => payload.get("relation").and_then(Value::as_str),
-            EventType::FactAdded | EventType::FactReplaced => {
-                payload.get("kind").and_then(Value::as_str)
-            }
-            _ => None,
-        };
-        if author == "system" {
-            if event_type != EventType::ArtifactArrived {
-                return Err(reject(
-                    RejectReason::Forbidden,
-                    format!(
-                        "actor {} may only write artifact-arrived",
-                        py_repr_str(author)
-                    ),
-                ));
-            }
-        } else {
-            let verdict = policy_decision(&self.policy, author, type_str, relation);
-            match verdict {
-                None => {
-                    return Err(reject(
-                        RejectReason::Forbidden,
-                        format!("actor {} may not write {}", py_repr_str(author), type_str),
-                    ))
-                }
-                Some("require-approval") => {
-                    return Err(reject(
-                        RejectReason::ApprovalRequired,
-                        format!(
-                            "{} by {} requires approval; resubmit as human",
-                            type_str,
-                            py_repr_str(author)
-                        ),
-                    ))
-                }
-                _ => {}
-            }
-        }
+        authorize(&self.policy, author, event_type, &payload)?;
         if let Some((reason, detail)) = self.stateful_check(event_type, &payload, author) {
             return Err(Reject {
                 reason,
@@ -1433,35 +1489,26 @@ impl Log {
 
     fn chain(&mut self, event_type: EventType, payload: &Value, author: &str) -> Event {
         let head = self.head();
-        let seq = head.as_ref().map(|h| h.seq + 1).unwrap_or(1);
-        let prev_hash = head.as_ref().map(|h| h.hash.clone()).unwrap_or_default();
-        let hash = sha256_hex(&chaining_bytes(
-            seq,
-            event_type.as_str(),
-            payload,
-            &prev_hash,
-            author,
-        ));
-        let created_at = utc_timestamp();
+        let event = chained_event(head.as_ref(), event_type, payload, author, utc_timestamp());
         let payload_text =
             String::from_utf8(canonical_json(payload).expect("canonical")).expect("utf8");
         self.conn
             .execute(
                 "INSERT INTO events (seq, type, payload, author, prev_hash, hash, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                params![seq as i64, event_type.as_str(), payload_text, author, prev_hash, hash, created_at],
+                params![
+                    event.seq as i64,
+                    event.event_type.as_str(),
+                    payload_text,
+                    event.author,
+                    event.prev_hash,
+                    event.hash,
+                    event.created_at
+                ],
             )
             .expect("insert event");
-        self.write_anchor(seq, &hash);
-        self.synced_head = Some(hash.clone());
-        Event {
-            seq,
-            event_type,
-            payload: payload.clone(),
-            author: author.to_string(),
-            prev_hash,
-            hash,
-            created_at,
-        }
+        self.write_anchor(event.seq, &event.hash);
+        self.synced_head = Some(event.hash.clone());
+        event
     }
 
     fn write_anchor(&self, seq: u64, hash: &str) {
@@ -1739,14 +1786,7 @@ impl Log {
             let Ok(payload) = serde_json::from_str::<Value>(&payload_text) else {
                 return false;
             };
-            if sha256_hex(&chaining_bytes(
-                seq,
-                &type_,
-                &payload,
-                &stored_prev,
-                &author,
-            )) != stored_hash
-            {
+            if chaining_hash(seq, &type_, &payload, &stored_prev, &author) != stored_hash {
                 return false;
             }
             prev_hash = stored_hash.clone();
@@ -1871,5 +1911,108 @@ impl Log {
             hash,
             created_at,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn validate_write_enforces_stateless_shape_rules() {
+        let non_object = validate_write(&json!("not an object"), "human").unwrap_err();
+        assert_eq!(non_object.reason, RejectReason::InvalidPayload);
+        assert_eq!(non_object.detail.as_deref(), Some("event must be a dict"));
+
+        let missing_type = validate_write(&json!({"payload": {}}), "human").unwrap_err();
+        assert_eq!(missing_type.reason, RejectReason::UnknownType);
+        assert_eq!(
+            missing_type.detail.as_deref(),
+            Some("unknown event type: None")
+        );
+
+        let empty_author = validate_write(
+            &json!({"type": "topic-create", "payload": {"id": "work"}}),
+            "",
+        )
+        .unwrap_err();
+        assert_eq!(empty_author.reason, RejectReason::MissingAuthor);
+
+        let bad_payload =
+            validate_write(&json!({"type": "topic-create", "payload": []}), "human").unwrap_err();
+        assert_eq!(bad_payload.reason, RejectReason::InvalidPayload);
+        assert_eq!(
+            bad_payload.detail.as_deref(),
+            Some("payload must be a dict")
+        );
+    }
+
+    #[test]
+    fn validate_write_accepts_and_normalizes_a_valid_event() {
+        let (event_type, payload) = validate_write(
+            &json!({"type": "topic-create", "payload": {"id": "work"}}),
+            "human",
+        )
+        .expect("valid event passes the stateless gate");
+        assert_eq!(event_type, EventType::TopicCreate);
+        assert_eq!(payload, json!({"id": "work"}));
+    }
+
+    #[test]
+    fn authorize_checks_policy_and_the_system_channel_without_store_state() {
+        let policy = effective_policy(Preset::Suggestions);
+        let payload = json!({"id": "work"});
+        assert!(authorize(&policy, "human", EventType::TopicCreate, &payload).is_ok());
+
+        let system = authorize(&policy, "system", EventType::TopicCreate, &payload).unwrap_err();
+        assert_eq!(system.reason, RejectReason::Forbidden);
+        assert_eq!(
+            system.detail.as_deref(),
+            Some("actor 'system' may only write artifact-arrived")
+        );
+
+        let agent = authorize(&policy, "agent", EventType::ArtifactArrived, &payload).unwrap_err();
+        assert_eq!(agent.reason, RejectReason::ApprovalRequired);
+    }
+
+    #[test]
+    fn chained_event_links_to_head_and_hashes_the_canonical_envelope() {
+        let payload = json!({"id": "work"});
+        let first = chained_event(
+            None,
+            EventType::TopicCreate,
+            &payload,
+            "human",
+            "2026-01-01 00:00:00".to_string(),
+        );
+        assert_eq!(first.seq, 1);
+        assert_eq!(first.prev_hash, "");
+        assert_eq!(first.created_at, "2026-01-01 00:00:00");
+        assert_eq!(
+            first.hash,
+            sha256_hex(&chaining_bytes(1, "topic-create", &payload, "", "human"))
+        );
+
+        let second = chained_event(
+            Some(&first),
+            EventType::TopicCreate,
+            &payload,
+            "human",
+            "2026-01-01 00:00:01".to_string(),
+        );
+        assert_eq!(second.seq, 2);
+        assert_eq!(second.prev_hash, first.hash);
+        assert_eq!(
+            second.hash,
+            chaining_hash(2, "topic-create", &payload, &first.hash, "human")
+        );
+        assert_ne!(second.hash, first.hash);
+        assert_ne!(
+            second.hash,
+            chaining_hash(2, "topic-create", &payload, "", "human")
+        );
+        assert_eq!(next_link(None), (1, String::new()));
+        assert_eq!(next_link(Some(&first)), (2, first.hash.clone()));
     }
 }
