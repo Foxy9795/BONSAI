@@ -26,21 +26,49 @@ archived at tag `python-final`.
 - Deterministic, offline retrieval: tokenizer, filter `search`, and BM25F
   `recall`.
 - Trunks: fully isolated stores with per-Trunk policy and cross-process file
-  locking.
+  locking; `--shared` keeps a store group-writable (`02770`/`0660`) under a
+  setgid parent.
 - Agent workflow: policy gate (`forbidden` / `suggestions` / `first-party`),
   queued proposals, and human `approve` / `decline` / `review`.
 - CLI and library facade (`bonsai`), MCP server (`bonsai-mcp`), event-driven
   note-mirror watcher (`bonsai-watch`), and read-only local web viewer
-  (`bonsai-viewer`).
-- Nix flake packaging with binary packages and test/clippy checks.
-- Systemd user units for `bonsai refresh` and `bonsai-watch`.
+  (`bonsai-viewer`): a layered whole-Trunk topic DAG (vendored dagre), a Trunk
+  rail with number-key switching, dot-and-label nodes and styled edges, and a
+  topic detail panel with digests and excerpts.
+- One-command install from the flake, and an install guide.
+- Nix flake packaging with binary packages and test/clippy checks; a GitHub
+  Actions CI workflow (tests, clippy, fmt, cargo-deny) and Dependabot config.
+- Criterion benchmarks for fold, search and recall (baseline in
+  `docs/performance.md`); fold property tests, a fuzz target, and a test
+  strategy guide.
+- Documentation: `docs/policy.md` (presets and the auto-land vs queue table),
+  `docs/supply-chain.md` + `rust/deny.toml`, `SECURITY.md` +
+  `docs/data-safety.md`, `CHANGELOG.md` + `docs/releasing.md`, the architecture
+  and agent guide.
+- Declared MSRV (`rust-version = 1.89.0`) and a pinned dev toolchain
+  (`rust-toolchain.toml`, 1.95.0).
 - Conformance vectors carried over from the Python reference and replayed by the
   Rust test suite.
+
+### Changed
+
+- Dual license: MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`).
+- The `_root` schema at `<trunk>/_root.md` scopes a Trunk without a separate
+  filing.
+- The log write path factored into pure gate and chain helpers.
+- Workspace formatted with `cargo fmt`; `cargo clippy --all-targets` runs with
+  `-D warnings` in the flake check.
+
+### Fixed
+
+- Shared stores under a setgid parent are repaired to `02770`/`0660` on open
+  (including existing CAS blobs) instead of silently staying private.
 
 ### Security
 
 - Tamper-evident hash chain verified by `bonsai verify`; stores are created
-  owner-only (`0700`/`0600`).
+  owner-only (`0700`/`0600`), shared mode only on request or under a setgid
+  parent.
 
 [Unreleased]: https://github.com/ineptalchemist/BONSAI/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/ineptalchemist/BONSAI/releases/tag/v0.1.0
