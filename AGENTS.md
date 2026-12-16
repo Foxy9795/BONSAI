@@ -34,8 +34,7 @@ cargo clippy --all-targets
 ```
 
 `cargo fmt` before commit. The flake wraps the same loop: `nix flake check`
-runs the test suite and clippy (clippy reports but does not fail — `-D warnings`
-is not this codebase's convention yet).
+runs the test suite and clippy with `-D warnings` (a new finding fails the check).
 
 ## Rules
 
@@ -45,7 +44,9 @@ is not this codebase's convention yet).
   `rust/` workspace; the plugin has its own `node check.ts`.
 - The store is append-only: refuse a request before mutating, and record
   refusals as `rejected-claim` events rather than silently dropping them.
-- Version is `0.0.0` (`[workspace.package]`); bump it and `Cargo.lock` together.
+- Version is `0.1.0` (`[workspace.package]`); bump it and `Cargo.lock` together.
+- MSRV is `1.89.0` (`rust-version` in `rust/Cargo.toml`, inherited by every crate);
+  the dev toolchain is pinned to `1.95.0` in `rust-toolchain.toml`.
 - The `flake.nix` is read from the *tracked* tree: `git add -A` new files before
   `nix build`/`nix flake check`, or they are silently absent.
 - The write policy and its three agent presets (`forbidden`, `suggestions`,
