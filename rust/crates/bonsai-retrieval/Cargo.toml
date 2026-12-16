@@ -11,3 +11,10 @@ publish.workspace = true
 bonsai-projection = { path = "../bonsai-projection" }
 bonsai-substrate = { path = "../bonsai-substrate" }
 serde_json = { version = "1.0", features = ["preserve_order"] }
+
+[dev-dependencies]
+criterion = "0.5"
+
+[[bench]]
+name = "retrieval"
+harness = false

@@ -109,6 +109,7 @@ The Rust workspace in `rust/` follows a strict one-way dependency stack (`substr
 | `docs/supply-chain.md` | Dependency, license, advisory, and flake-input policy |
 | `rust/deny.toml` | `cargo deny` configuration (advisories, licenses, bans, sources) |
 | `docs/testing.md` | Test layers: unit, integration, conformance, currency, property tests, and fuzzing |
+| `docs/performance.md` | Criterion benchmarks and the committed fold/search/recall baseline |
 | `SECURITY.md` | Private vulnerability reporting and security model |
 | `docs/releasing.md` | Release model and release checklist |
 | `CHANGELOG.md` | Release history (Keep a Changelog format) |
@@ -138,6 +139,7 @@ cargo test                  # unit tests + conformance gates
 cargo clippy --all-targets
 cargo +1.89.0 build --locked   # verify the MSRV build with rustup
 cargo deny check            # advisories, licenses, duplicate bans, sources
+cargo bench                 # criterion: fold + search/recall
 ```
 
 With Nix, `nix develop -c cargo test` uses the flake's toolchain.
@@ -145,6 +147,11 @@ With Nix, `nix develop -c cargo test` uses the flake's toolchain.
 Dependency, license, and supply-chain policy (including how flake inputs are
 updated) is documented in [docs/supply-chain.md](docs/supply-chain.md). The
 `deny.toml` configuration lives in `rust/` and runs in CI on every push and PR.
+
+Baseline (Intel i7-1360P, `rustc 1.95.0`): **55.9 ms** to fold a synthetic
+10k-event log, **14.7 ms** for `search` and **18.3 ms** for `recall` over a
+1k-artifact corpus. See [docs/performance.md](docs/performance.md) for the
+workloads and full numbers.
 
 ## License
 
