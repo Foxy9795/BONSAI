@@ -141,6 +141,28 @@ function nodeKind(id) {
   return node ? node.kind : null;
 }
 
+/// The stable identifier shown beside a member: content digest for artifacts
+/// and beliefs, claim id for facts, topic id for topics.
+function nodeDigest(node) {
+  if (!node) return '';
+  if (node.digest) return node.digest;
+  if (node.claim_id) return node.claim_id;
+  if (node.topic_id) return node.topic_id;
+  return String(node.id || '').replace(/^[a-z]+:/, '');
+}
+
+/// A one-line preview for a member row. Artifacts and beliefs carry an
+/// `excerpt` from the graph API; facts fall back to their reason or claim.
+function nodeExcerpt(node) {
+  if (!node) return '';
+  if (node.excerpt) return node.excerpt;
+  if (node.kind === 'fact') {
+    if (node.reason_text) return node.reason_text;
+    return node.label || '';
+  }
+  return node.label || '';
+}
+
 function radius(node) {
   if (node.kind === 'topic') {
     const total = memberTotal(node);
@@ -747,6 +769,7 @@ async function selectNode(id) {
 async function renderDetail(node) {
   const token = ++state.contentToken;
   detailEl.classList.remove('empty');
+  detailEl.scrollTop = 0;
 
   const badges = [
     '<span class="badge kind-' + escapeHtml(node.kind) + '">' + escapeHtml(node.kind) + '</span>',
@@ -767,6 +790,7 @@ async function renderDetail(node) {
     '<h2>' + escapeHtml(node.label || node.id) + '</h2>' +
     '<div class="sub">' + escapeHtml(node.id) + '</div>' +
     '<div class="badges">' + badges.join('') + '</div>' +
+    renderNodeMeta(node) +
     body;
 
   wireDetailLinks();
@@ -783,6 +807,26 @@ async function renderDetail(node) {
       if (box) box.textContent = 'error: ' + err.message;
     }
   }
+}
+
+function renderNodeMeta(node) {
+  const rows = [];
+  if (node.kind === 'artifact' || node.kind === 'belief') {
+    const digest = nodeDigest(node);
+    if (digest) rows.push(['digest', digest, true]);
+  } else if (node.kind === 'fact') {
+    const claimId = node.claim_id || nodeDigest(node);
+    if (claimId) rows.push(['claim', claimId, true]);
+  }
+  if (node.source_uri) rows.push(['source', node.source_uri, true]);
+  if (node.author) rows.push(['author', node.author, false]);
+  if (node.seq !== undefined && node.seq !== null) rows.push(['seq', String(node.seq), false]);
+  if (!rows.length) return '';
+  return '<dl class="detail-meta">' +
+    rows.map(([key, value, mono]) =>
+      '<div><dt>' + escapeHtml(key) + '</dt><dd' + (mono ? ' class="mono"' : '') + '>' +
+        escapeHtml(value) + '</dd></div>').join('') +
+    '</dl>';
 }
 
 function renderTopicDetail(node) {
@@ -821,12 +865,26 @@ function memberRow(id) {
   const n = state.nodeById[id];
   const label = n ? n.label || n.id : id;
   const color = n ? nodeColor(n) : KIND_COLOR.missing;
-  const meta = n && n.kind !== 'topic' ? n.kind : '';
+  const kind = n ? n.kind : 'missing';
+  const digest = n ? nodeDigest(n) : String(id).replace(/^[a-z]+:/, '');
+  const shortDigest = digest ? truncate(digest, 12) : '';
+  const excerpt = n ? nodeExcerpt(n) : '';
   const clickable = n ? 'data-goto="' + escapeHtml(id) + '"' : '';
-  const tip = n && n.source_uri ? ' title="' + escapeHtml(n.source_uri) + '"' : '';
-  return '<li><span class="dot" style="background:' + color + '"></span>' +
-    '<span class="link" ' + clickable + tip + '>' + escapeHtml(label) + '</span>' +
-    (meta ? '<span class="meta">' + escapeHtml(meta) + '</span>' : '') +
+  const tipLines = [];
+  if (n && n.source_uri) tipLines.push(n.source_uri);
+  if (digest && digest.length > 12) tipLines.push(digest);
+  const tip = tipLines.length ? ' title="' + escapeHtml(tipLines.join('\n')) + '"' : '';
+  return '<li class="member">' +
+    '<span class="dot" style="background:' + color + '"></span>' +
+    '<div class="member-body">' +
+      '<div class="member-head">' +
+        '<span class="link" ' + clickable + tip + '>' + escapeHtml(label) + '</span>' +
+        '<span class="member-kind kind-' + escapeHtml(kind) + '">' + escapeHtml(kind) + '</span>' +
+        (shortDigest ? '<span class="digest" title="' + escapeHtml(digest) + '">' +
+          escapeHtml(shortDigest) + '</span>' : '') +
+      '</div>' +
+      (excerpt ? '<p class="excerpt">' + escapeHtml(excerpt) + '</p>' : '') +
+    '</div>' +
     '</li>';
 }
 

@@ -887,4 +887,83 @@ mod tests {
         assert!(!js.contains("buildDefs"));
         assert!(!html.contains("id=\"defs\""));
     }
+
+    #[test]
+    fn topic_detail_graph_carries_member_detail_and_content() {
+        let dir = std::env::temp_dir().join(format!(
+            "bonsai-viewer-detail-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut contract = Contract::open(&dir);
+        let text = "Field note body for the detail view.";
+        let digest = contract.put(text.as_bytes());
+        let membership = serde_json::to_string(&json!(["demo", digest])).unwrap();
+        for event in [
+            json!({
+                "type": "artifact-arrived",
+                "payload": {
+                    "sha256": digest,
+                    "source_uri": "vault/note.md",
+                    "kind": "note",
+                },
+            }),
+            json!({
+                "type": "topic-create",
+                "payload": {"id": "demo", "name": "Demo"},
+            }),
+            json!({
+                "type": "fact-added",
+                "payload": {
+                    "claim": membership,
+                    "kind": "membership",
+                    "value": digest,
+                },
+            }),
+        ] {
+            assert!(matches!(
+                contract.append(&event, "human"),
+                bonsai::AppendResult::Accept(_)
+            ));
+        }
+
+        let state = State {
+            root: Some(dir.clone()),
+            trunk: None,
+            seq: None,
+            allow_remote: false,
+        };
+        let response = api_graph(
+            &state,
+            None,
+            None,
+            true,
+            "all",
+            Some("topic:demo".into()),
+            1,
+        )
+        .unwrap();
+        let graph = &response["graph"];
+        let nodes = graph["nodes"].as_array().expect("nodes");
+        let artifact = nodes
+            .iter()
+            .find(|node| node["kind"] == "artifact")
+            .expect("focused topic includes its artifact member");
+        assert_eq!(artifact["digest"], digest);
+        assert_eq!(artifact["excerpt"], text);
+        assert!(graph["edges"].as_array().unwrap().iter().any(|edge| {
+            edge["kind"] == "filed"
+                && edge["source"] == "topic:demo"
+                && edge["target"] == format!("artifact:{digest}")
+        }));
+
+        let (content_type, body) = api_content(&state, None, &digest).unwrap();
+        assert!(content_type.starts_with("text/plain"));
+        assert_eq!(body, text.as_bytes());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

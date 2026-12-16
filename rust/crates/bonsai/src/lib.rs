@@ -27,6 +27,47 @@ use bonsai_substrate::events::EventType;
 use bonsai_substrate::identity::Span;
 use bonsai_substrate::log::{Log, SharedMode};
 use serde_json::Value;
+
+/// Longest node excerpt the knowledge graph carries for artifacts and beliefs.
+const GRAPH_EXCERPT_CHARS: usize = 180;
+
+/// A single-line preview of text: whitespace collapsed, cut at `limit` chars
+/// with an ellipsis when longer. `None` for blank content.
+fn text_excerpt(text: &str, limit: usize) -> Option<String> {
+    let mut out = String::new();
+    let mut count = 0usize;
+    let mut truncated = false;
+    for word in text.split_whitespace() {
+        if !out.is_empty() {
+            if count >= limit {
+                truncated = true;
+                break;
+            }
+            out.push(' ');
+            count += 1;
+        }
+        for ch in word.chars() {
+            if count >= limit {
+                truncated = true;
+                break;
+            }
+            out.push(ch);
+            count += 1;
+        }
+        if truncated {
+            break;
+        }
+    }
+    if out.is_empty() {
+        None
+    } else {
+        if truncated {
+            out.push('…');
+        }
+        Some(out)
+    }
+}
+
 /// The read/write split over a CAS and a Log.
 pub struct Contract {
     cas: Cas,
@@ -102,22 +143,30 @@ impl Contract {
     /// artifacts, beliefs, facts) and typed `edges` (subtopic, see-also, filed,
     /// supports, contradicts, supersedes, cites). Deterministic for one fold.
     /// Belief labels are enriched with the first line of their text — the fold
-    /// carries only digests — read from the CAS.
+    /// carries only digests — read from the CAS. Artifact and belief nodes also
+    /// carry an `excerpt` of their text so the viewer can preview a topic's
+    /// members without fetching each blob separately.
     pub fn knowledge_graph(&self, seq: Option<u64>, full: bool) -> Value {
         let folded = self.fold(seq);
         let mut graph = knowledge_graph_proj(&folded, full);
         let limit = if full { 120 } else { 48 };
         if let Some(nodes) = graph.get_mut("nodes").and_then(Value::as_array_mut) {
             for node in nodes.iter_mut() {
-                if node.get("kind").and_then(Value::as_str) != Some("belief") {
+                let kind = node.get("kind").and_then(Value::as_str).unwrap_or("");
+                if kind != "artifact" && kind != "belief" {
                     continue;
                 }
                 let Some(digest) = node.get("digest").and_then(Value::as_str) else {
                     continue;
                 };
                 let digest = digest.to_string();
-                if let Some(bytes) = self.resolve(&digest) {
-                    let text = String::from_utf8_lossy(&bytes);
+                let Some(bytes) = self.resolve(&digest) else {
+                    continue;
+                };
+                let Some(text) = std::str::from_utf8(&bytes).ok() else {
+                    continue;
+                };
+                if kind == "belief" {
                     let first = text
                         .lines()
                         .map(str::trim)
@@ -128,6 +177,11 @@ impl Contract {
                         if let Some(object) = node.as_object_mut() {
                             object.insert("label".into(), Value::String(label));
                         }
+                    }
+                }
+                if let Some(excerpt) = text_excerpt(text, GRAPH_EXCERPT_CHARS) {
+                    if let Some(object) = node.as_object_mut() {
+                        object.insert("excerpt".into(), Value::String(excerpt));
                     }
                 }
             }
@@ -548,6 +602,77 @@ mod tests {
                 .search("hello", None, None, None, None, "terms", false, false)
                 .len(),
             1
+        );
+    }
+
+    #[test]
+    fn graph_excerpts_artifact_and_belief_text() {
+        let dir = temp_store("excerpts");
+        let cas = Cas::local(dir.join("cas"));
+        let mut contract = Contract::new(dir.join("log.db"), cas);
+        let artifact_text = "A short note about retrieval.\n\nIt spans lines and   spaces.";
+        let artifact = contract.put(artifact_text.as_bytes());
+        let belief_text = "Mixing tasks hurts retrieval quality.";
+        let belief = contract.put(belief_text.as_bytes());
+        let binary = contract.put(&[0x00, 0xff, 0x80, 0x81]);
+        for event in [
+            serde_json::json!({
+                "type": "artifact-arrived",
+                "payload": {"sha256": artifact, "source_uri": "vault/note.md", "kind": "note"},
+            }),
+            serde_json::json!({
+                "type": "artifact-arrived",
+                "payload": {"sha256": binary, "source_uri": "vault/data.bin", "kind": "source"},
+            }),
+            serde_json::json!({
+                "type": "belief-added",
+                "payload": {"sha256": belief},
+            }),
+        ] {
+            assert!(matches!(
+                contract.append(&event, "human"),
+                AppendResult::Accept(_)
+            ));
+        }
+
+        let graph = contract.knowledge_graph(None, true);
+        let nodes = graph["nodes"].as_array().expect("nodes");
+        let by_uri = |uri: &str| {
+            nodes
+                .iter()
+                .find(|node| node.get("source_uri").and_then(Value::as_str) == Some(uri))
+                .unwrap_or_else(|| panic!("missing node for {uri}"))
+        };
+        let note = by_uri("vault/note.md");
+        assert_eq!(
+            note.get("excerpt").and_then(Value::as_str),
+            Some("A short note about retrieval. It spans lines and spaces.")
+        );
+        let belief_node = nodes
+            .iter()
+            .find(|node| node["kind"] == "belief")
+            .expect("belief node");
+        assert_eq!(
+            belief_node.get("label").and_then(Value::as_str),
+            Some(belief_text)
+        );
+        assert_eq!(
+            belief_node.get("excerpt").and_then(Value::as_str),
+            Some(belief_text)
+        );
+        let binary_node = by_uri("vault/data.bin");
+        assert_eq!(binary_node["kind"], "artifact");
+        assert!(binary_node.get("excerpt").is_none());
+    }
+
+    #[test]
+    fn text_excerpt_truncates_on_char_boundary() {
+        assert_eq!(text_excerpt("  \n\t ", 10), None);
+        assert_eq!(text_excerpt("a  b\nc", 10).as_deref(), Some("a b c"));
+        assert_eq!(
+            text_excerpt("ééééé", 3).as_deref(),
+            Some("ééé…"),
+            "multi-byte chars are counted as chars"
         );
     }
 

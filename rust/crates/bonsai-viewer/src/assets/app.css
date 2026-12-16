@@ -357,6 +357,26 @@ svg#graph { display: block; width: 100%; height: 100%; user-select: none; }
   padding-bottom: 4px;
 }
 
+.detail .detail-meta {
+  margin: 0 0 14px;
+  padding: 8px 10px;
+  background: var(--bg-sunken);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 11.5px;
+}
+.detail-meta > div { display: flex; gap: 8px; padding: 2px 0; }
+.detail-meta dt {
+  flex: 0 0 52px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 10px;
+  padding-top: 1px;
+}
+.detail-meta dd { margin: 0; word-break: break-all; }
+.detail-meta dd.mono { font-family: var(--mono); font-size: 11px; }
+
 .member-list { list-style: none; margin: 0; padding: 0; }
 .member-list li {
   display: flex;
@@ -365,15 +385,57 @@ svg#graph { display: block; width: 100%; height: 100%; user-select: none; }
   padding: 4px 0;
   font-size: 13px;
 }
+.member-list li.member {
+  align-items: flex-start;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(42,47,56,0.55);
+}
+.member-list li.member:last-child { border-bottom: none; }
 .member-list .dot {
   flex: 0 0 auto;
   width: 9px; height: 9px; border-radius: 50%;
   display: inline-block;
   transform: translateY(-1px);
 }
+.member-list li.member .dot { margin-top: 5px; transform: none; }
+.member-body { flex: 1 1 auto; min-width: 0; }
+.member-head { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; }
 .member-list .link { color: var(--text); cursor: pointer; word-break: break-word; }
 .member-list .link:hover { color: var(--accent); }
 .member-list .meta { margin-left: auto; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.member-kind {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.member-kind.kind-artifact { border-color: var(--artifact); color: var(--artifact); }
+.member-kind.kind-belief { border-color: var(--belief); color: var(--belief); }
+.member-kind.kind-fact { border-color: var(--fact); color: var(--fact); }
+.member-kind.kind-topic { border-color: var(--topic); color: var(--topic); }
+.member-kind.kind-missing { color: var(--missing); }
+.member-head .digest {
+  margin-left: auto;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+.member-body .excerpt {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
 
 /* Markdown body */
 .markdown { line-height: 1.6; font-size: 13.5px; }
