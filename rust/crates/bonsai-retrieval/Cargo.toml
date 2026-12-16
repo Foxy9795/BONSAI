@@ -4,6 +4,7 @@ description = "text, corpus, deterministic search, BM25F recall"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]

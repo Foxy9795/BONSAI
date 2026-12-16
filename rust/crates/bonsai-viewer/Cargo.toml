@@ -8,6 +8,7 @@ description = "read-only interactive knowledge-graph viewer (embedded web UI + J
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+rust-version.workspace = true
 publish.workspace = true
 
 [[bin]]

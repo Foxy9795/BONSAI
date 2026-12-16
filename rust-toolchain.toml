@@ -1,0 +1,6 @@
+[toolchain]
+# Development toolchain. Keep in sync with the rustc supplied by flake.nix.
+# The minimum supported Rust version (MSRV) is declared in rust/Cargo.toml.
+channel = "1.95.0"
+components = ["clippy", "rustfmt"]
+profile = "minimal"

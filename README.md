@@ -121,12 +121,22 @@ until 1.0, minor releases may contain breaking changes. See
 
 ## Development
 
+The minimum supported Rust version (MSRV) is **1.89.0**, declared as
+`rust-version` in `rust/Cargo.toml` and inherited by every crate. It is set by
+the dependency graph (`rusqlite 0.43` and `uuid 1.29` require 1.89.0); 1.88
+refuses to build the locked dependencies. Development is pinned to Rust 1.95.0
+in `rust-toolchain.toml` (matching the Nix shell) so formatting does not drift
+between toolchains.
+
 ```sh
 cd rust
 cargo build --release       # binary at rust/target/release/bonsai
 cargo test                  # unit tests + conformance gates
 cargo clippy --all-targets
+cargo +1.89.0 build --locked   # verify the MSRV build with rustup
 ```
+
+With Nix, `nix develop -c cargo test` uses the flake's toolchain.
 
 ## License
 
