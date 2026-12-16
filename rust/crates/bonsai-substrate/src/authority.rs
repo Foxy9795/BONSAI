@@ -34,6 +34,9 @@ impl Actor {
         }
     }
 
+    // Deliberately Option: an unknown actor is a lookup miss, not a parse
+    // error callers need to propagate.
+    #[allow(clippy::should_implement_trait)]
     pub fn from_str(s: &str) -> Option<Actor> {
         match s {
             "root" => Some(Actor::Root),

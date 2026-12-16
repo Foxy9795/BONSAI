@@ -22,6 +22,9 @@ macro_rules! str_enum {
                 match self { $($name::$variant => $s),+ }
             }
 
+            // Deliberately Option: an unrecognized token is a lookup miss that
+            // callers fall back on, not an error to propagate.
+            #[allow(clippy::should_implement_trait)]
             pub fn from_str(s: &str) -> Option<$name> {
                 match s { $($s => Some($name::$variant),)+ _ => None }
             }

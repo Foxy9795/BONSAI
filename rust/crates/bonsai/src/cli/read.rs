@@ -1,4 +1,7 @@
 //! Read-only commands: navigation, search, projections, and the log.
+// CLI commands take their flags as flat parameters, matching the clap entry
+// points; grouping them into structs buys nothing here.
+#![allow(clippy::too_many_arguments)]
 
 use bonsai_substrate::identity::py_repr_str;
 use std::collections::HashSet;
@@ -88,15 +91,19 @@ fn unified_diff(left: &str, right: &str, fromfile: &str, tofile: &str) -> Vec<St
     let mut hunk_r: Vec<bool> = vec![false; m];
     for (idx, changed) in changed_l.iter().enumerate() {
         if *changed {
-            for k in idx.saturating_sub(ctx)..=(idx + ctx).min(n.saturating_sub(1)) {
-                hunk_l[k] = true;
+            let start = idx.saturating_sub(ctx);
+            let end = (idx + ctx).min(n.saturating_sub(1));
+            for flag in hunk_l.iter_mut().take(end + 1).skip(start) {
+                *flag = true;
             }
         }
     }
     for (idx, changed) in changed_r.iter().enumerate() {
         if *changed {
-            for k in idx.saturating_sub(ctx)..=(idx + ctx).min(m.saturating_sub(1)) {
-                hunk_r[k] = true;
+            let start = idx.saturating_sub(ctx);
+            let end = (idx + ctx).min(m.saturating_sub(1));
+            for flag in hunk_r.iter_mut().take(end + 1).skip(start) {
+                *flag = true;
             }
         }
     }
@@ -296,7 +303,7 @@ pub fn cmd_names(
         let mut names: Vec<(&String, &String)> = folded.names.iter().collect();
         names.sort();
         for (n, id) in names {
-            println!("  {} -> {id}", py_repr_str(&n));
+            println!("  {} -> {id}", py_repr_str(n));
         }
         return Ok(EXIT_OK);
     }
@@ -1304,7 +1311,7 @@ pub fn cmd_history(
             eprintln!(
                 "{} sources match {}:",
                 suffix_matches.len(),
-                py_repr_str(&uri)
+                py_repr_str(uri)
             );
             for u in &suffix_matches {
                 eprintln!("  {u}");

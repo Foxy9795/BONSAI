@@ -82,7 +82,7 @@ pub fn fold_to_json(folded: &Fold) -> Value {
             json!({
                 "event": scar.event,
                 "target": scar.target,
-                "claim_key": scar.claim_key.as_ref().map(|k| k.clone()),
+                "claim_key": scar.claim_key.clone(),
                 "reason_text": scar.reason_text,
                 "author": scar.author,
                 "seq": scar.seq,
@@ -204,7 +204,7 @@ pub fn verify_checkpoint(data: &[u8], log: &Log) -> bool {
         return false;
     }
     if seq == 0 {
-        if head_hash != "" {
+        if !head_hash.is_empty() {
             return false;
         }
     } else {
@@ -238,6 +238,9 @@ pub fn verify_checkpoint(data: &[u8], log: &Log) -> bool {
 }
 
 /// Reconstruct a checkpoint's ``Fold``; raises (returns Err) on malformed data.
+// Deliberately `()`: a malformed checkpoint is a single yes/no condition and
+// callers only need to fall back to folding the log.
+#[allow(clippy::result_unit_err)]
 pub fn load_checkpoint(data: &[u8]) -> Result<Fold, ()> {
     let document: Value = serde_json::from_slice(data).map_err(|_| ())?;
     let fold_doc = document.get("fold").ok_or(())?;

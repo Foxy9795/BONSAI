@@ -340,10 +340,7 @@ impl Log {
     /// Whether a write would be accepted, without appending or recording.
     pub fn preflight(&mut self, event: &Value, author: &str) -> Option<Reject> {
         self.sync_if_stale();
-        match self.gate(event, author) {
-            Ok(_) => None,
-            Err(r) => Some(r),
-        }
+        self.gate(event, author).err()
     }
 
     /// Record an approval-preflight refusal the caller determined.
@@ -1616,14 +1613,13 @@ impl Log {
                 let id = payload["id"].as_str().unwrap_or("").to_string();
                 self.topics.insert(id);
             }
-            EventType::Edge => {
+            EventType::Edge
                 if payload.get("relation").and_then(Value::as_str)
-                    == Some(EdgeRelation::Subtopic.as_str())
-                {
-                    let from = payload["from"].as_str().unwrap_or("").to_string();
-                    let to = payload["to"].as_str().unwrap_or("").to_string();
-                    self.edges.insert((from, to));
-                }
+                    == Some(EdgeRelation::Subtopic.as_str()) =>
+            {
+                let from = payload["from"].as_str().unwrap_or("").to_string();
+                let to = payload["to"].as_str().unwrap_or("").to_string();
+                self.edges.insert((from, to));
             }
             EventType::Withdraw => {
                 let target = payload["target"].as_str().unwrap_or("").to_string();
@@ -1694,14 +1690,13 @@ impl Log {
                 let id = payload["id"].as_str().unwrap_or("").to_string();
                 self.topics.remove(&id);
             }
-            EventType::Edge => {
+            EventType::Edge
                 if payload.get("relation").and_then(Value::as_str)
-                    == Some(EdgeRelation::Subtopic.as_str())
-                {
-                    let from = payload["from"].as_str().unwrap_or("").to_string();
-                    let to = payload["to"].as_str().unwrap_or("").to_string();
-                    self.edges.remove(&(from, to));
-                }
+                    == Some(EdgeRelation::Subtopic.as_str()) =>
+            {
+                let from = payload["from"].as_str().unwrap_or("").to_string();
+                let to = payload["to"].as_str().unwrap_or("").to_string();
+                self.edges.remove(&(from, to));
             }
             _ => {}
         }
@@ -1720,7 +1715,6 @@ impl Log {
 
     pub fn verify(&self) -> bool {
         let mut prev_hash = String::new();
-        let mut expected_seq: u64 = 1;
         let mut last_seq: u64 = 0;
         let mut last_hash = String::new();
         let mut stmt = self.conn.prepare(SELECT).expect("prepare select");
@@ -1736,7 +1730,7 @@ impl Log {
                 ))
             })
             .expect("query");
-        for row in rows {
+        for (expected_seq, row) in (1_u64..).zip(rows) {
             let (seq, type_, payload_text, author, stored_prev, stored_hash) = row.expect("row");
             let seq = seq as u64;
             if seq != expected_seq || stored_prev != prev_hash {
@@ -1758,7 +1752,6 @@ impl Log {
             prev_hash = stored_hash.clone();
             last_seq = seq;
             last_hash = stored_hash;
-            expected_seq += 1;
         }
         self.anchor_ok(last_seq, &last_hash)
     }

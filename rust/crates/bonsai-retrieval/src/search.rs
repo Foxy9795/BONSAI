@@ -156,10 +156,10 @@ pub fn matched_chunk(chunks: &[String], terms: &HashSet<String>) -> String {
 }
 
 fn sensitivity(folded: &Fold, digest: &str) -> Option<String> {
-    match folded.sensitivity.get(digest) {
-        None => None,
-        Some(level) => Some(level.clone().unwrap_or_default()),
-    }
+    folded
+        .sensitivity
+        .get(digest)
+        .map(|level| level.clone().unwrap_or_default())
 }
 
 fn provenance_for<'a>(folded: &'a Fold, record: &Record) -> Option<&'a Provenance> {

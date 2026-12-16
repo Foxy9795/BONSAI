@@ -1,4 +1,17 @@
 //! Writes and store administration.
+// CLI commands take their flags as flat parameters, matching the clap entry
+// points; grouping them into structs buys nothing here.
+#![allow(clippy::too_many_arguments)]
+
+type Arrival = (
+    String,
+    String,
+    String,
+    usize,
+    Option<&'static str>,
+    Option<String>,
+    Option<String>,
+);
 
 use bonsai_substrate::identity::py_repr_str;
 use std::collections::{HashMap, HashSet};
@@ -288,10 +301,10 @@ pub fn cmd_plant(trunk: Option<&str>, name: &str, path: Option<&str>) -> i32 {
         let n = contract.log().head().map(|h| h.seq).unwrap_or(0);
         println!(
             "planted {} at {} ({n} events)",
-            py_repr_str(&name),
+            py_repr_str(name),
             path.display()
         );
-        println!("climbed into {}", py_repr_str(&name));
+        println!("climbed into {}", py_repr_str(name));
         Ok(())
     })() {
         Ok(()) => EXIT_OK,
@@ -324,7 +337,7 @@ pub fn cmd_climb(trunk: Option<&str>, name: Option<&str>, json: bool) -> i32 {
             }
             registry.set_current(name.to_string());
             registry.save().map_err(|e| CliError(e.to_string()))?;
-            println!("climbed into {} ({})", py_repr_str(&name), path.display());
+            println!("climbed into {} ({})", py_repr_str(name), path.display());
             return Ok(());
         }
         let mut rows: Vec<(String, PathBuf)> = registry
@@ -404,7 +417,7 @@ pub fn cmd_chop(trunk: Option<&str>, name: &str, delete: bool, force: bool) -> i
                 .map(PathBuf::from)
                 .unwrap_or_default();
             let home_resolved = home.canonicalize().unwrap_or(home);
-            if resolved == home_resolved || resolved == PathBuf::from("/") {
+            if resolved == home_resolved || resolved == Path::new("/") {
                 return Err(CliError(format!(
                     "refusing to delete {}",
                     resolved.display()
@@ -424,7 +437,7 @@ pub fn cmd_chop(trunk: Option<&str>, name: &str, delete: bool, force: bool) -> i
             })?;
             println!(
                 "chopping {} — will permanently delete {} ({events} events)",
-                py_repr_str(&name),
+                py_repr_str(name),
                 path.display()
             );
             if !force {
@@ -446,19 +459,19 @@ pub fn cmd_chop(trunk: Option<&str>, name: &str, delete: bool, force: bool) -> i
                 .map_err(|e| CliError(format!("could not delete {}: {e}", path.display())))?;
             println!(
                 "chopped {} and deleted {}",
-                py_repr_str(&name),
+                py_repr_str(name),
                 path.display()
             );
         } else {
             println!(
                 "chopped {} (store left at {})",
-                py_repr_str(&name),
+                py_repr_str(name),
                 path.display()
             );
         }
         if was_current {
             if let Some(cur) = &registry.current {
-                println!("now in {}", py_repr_str(&cur));
+                println!("now in {}", py_repr_str(cur));
             } else {
                 println!("no Trunks left; bare commands now use the default store (~/.bonsai)");
             }
@@ -555,7 +568,7 @@ pub fn cmd_roots(
         registry.save().map_err(|e| CliError(e.to_string()))?;
         println!(
             "root {} -> {} ({})",
-            py_repr_str(&label),
+            py_repr_str(label),
             resolved.display(),
             py_repr_str(&trunk)
         );
@@ -1192,7 +1205,7 @@ pub fn cmd_unlink(
         }
         println!(
             "unlinked {} from {} ({} event(s) withdrawn)",
-            py_repr_str(&item),
+            py_repr_str(item),
             py_repr_str(&topic_id),
             targets.len()
         );
@@ -1809,15 +1822,7 @@ pub fn cmd_sync(
         let folded = contract.fold(None);
         let files = scan(&root_dir, &include, &exclude)?;
 
-        let mut arrivals: Vec<(
-            String,
-            String,
-            String,
-            usize,
-            Option<&'static str>,
-            Option<String>,
-            Option<String>,
-        )> = Vec::new();
+        let mut arrivals: Vec<Arrival> = Vec::new();
         let mut rekinds: HashMap<String, (Option<String>, Vec<String>)> = HashMap::new();
         let mut skipped_secrets = 0usize;
         for path in &files {
@@ -1921,7 +1926,7 @@ pub fn cmd_sync(
                 &digest[..12],
                 prior.as_deref().unwrap_or("-"),
                 kind_all.unwrap_or(""),
-                uris.iter().cloned().collect::<Vec<_>>().join(", ")
+                uris.to_vec().join(", ")
             ));
         }
         for line in lines.iter().take(40) {
@@ -1958,7 +1963,7 @@ pub fn cmd_sync(
                 v
             } {
                 let (_prior, uris) = &rekinds[digest];
-                let label = uris.iter().cloned().collect::<Vec<_>>().join(", ");
+                let label = uris.to_vec().join(", ");
                 events.push((serde_json::json!({"type": "artifact-arrived", "payload": {"sha256": digest, "kind": kind_all}}), label));
             }
 
@@ -2349,8 +2354,8 @@ pub fn cmd_approve(
             proposal_event.seq,
         ) {
             let mut attempt = serde_json::json!({"type": "approval", "payload": {"proposal": proposal_hash.clone()}});
-            if role.is_some() {
-                attempt["payload"]["role"] = Value::String(role.unwrap().to_string());
+            if let Some(role) = role {
+                attempt["payload"]["role"] = Value::String(role.to_string());
             }
             let recorded = contract.record_refusal(
                 &attempt,

@@ -70,8 +70,8 @@ fn sensitivity_suffix(sensitivity: Option<&str>) -> String {
 }
 
 pub fn link_target_label(folded: &Fold, link: &Link) -> &'static str {
-    if link.target_kind.is_some() {
-        return link.target_kind.unwrap().as_str();
+    if let Some(kind) = link.target_kind {
+        return kind.as_str();
     }
     if folded.beliefs.contains_key(&link.target.hash) {
         "belief"
@@ -796,15 +796,14 @@ fn provenance_lines(
     lines
 }
 
-fn topic_items(
-    folded: &Fold,
-    topic_id: &str,
-) -> (
+type TopicItems = (
     Vec<(Value, Vec<String>)>,
     Vec<String>,
     Vec<String>,
     Vec<String>,
-) {
+);
+
+fn topic_items(folded: &Fold, topic_id: &str) -> TopicItems {
     let resolved = resolved_items(folded, topic_id);
     let mut items: Vec<(&String, &std::collections::HashSet<String>)> = resolved.iter().collect();
     items.sort_by(|a, b| a.0.cmp(b.0));
@@ -924,7 +923,7 @@ pub fn scar_json(scar: &Scar) -> Value {
         "author": scar.author,
         "event_seq": scar.seq,
         "reason_text": scar.reason_text,
-        "claim_key": scar.claim_key.as_ref().map(|k| k.clone()).unwrap_or_default(),
+        "claim_key": scar.claim_key.clone().unwrap_or_default(),
         "reversals": scar.reversals,
     })
 }

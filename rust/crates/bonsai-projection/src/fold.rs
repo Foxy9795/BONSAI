@@ -110,7 +110,7 @@ pub struct Fact {
     pub reason_text: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Provenance {
     pub origin: String,
     pub authority: String,
@@ -392,21 +392,6 @@ fn derive_provenance(
             .get("note")
             .and_then(Value::as_str)
             .map(str::to_string),
-    }
-}
-
-impl Default for Provenance {
-    fn default() -> Provenance {
-        Provenance {
-            origin: String::new(),
-            authority: String::new(),
-            approved_by: None,
-            proposal: None,
-            batch: None,
-            batch_size: None,
-            role: None,
-            note: None,
-        }
     }
 }
 

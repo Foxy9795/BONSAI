@@ -449,7 +449,7 @@ pub fn select(
                 }
                 // A note tagged for another trunk belongs to that trunk's
                 // watcher, not this one.
-                if let Some(want) = frontmatter_scalar(&text, "bonsai-trunk") {
+                if let Some(want) = frontmatter_scalar(text, "bonsai-trunk") {
                     if want != trunk {
                         continue;
                     }
@@ -458,7 +458,7 @@ pub fn select(
                     selection.unresolvable.push(path.clone());
                     continue;
                 };
-                let kind = frontmatter_scalar(&text, "bonsai-kind")
+                let kind = frontmatter_scalar(text, "bonsai-kind")
                     .or_else(|| rule.kind.clone())
                     .filter(|k| matches!(k.as_str(), "note" | "source"));
                 selected.entry(uri).or_insert_with(|| (path, kind));

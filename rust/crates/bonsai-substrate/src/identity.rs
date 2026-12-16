@@ -180,10 +180,7 @@ pub fn py_repr_float(x: f64) -> String {
                 format!("{whole}.{frac}")
             }
         } else {
-            format!(
-                "0.{}",
-                format!("{}{}", "0".repeat((-e - 1) as usize), digits)
-            )
+            format!("0.{}{}", "0".repeat((-e - 1) as usize), digits)
         }
     } else {
         // Scientific: one leading digit, then the rest, then e+NN.
