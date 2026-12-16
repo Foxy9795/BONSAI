@@ -48,3 +48,6 @@ is not this codebase's convention yet).
 - Version is `0.0.0` (`[workspace.package]`); bump it and `Cargo.lock` together.
 - The `flake.nix` is read from the *tracked* tree: `git add -A` new files before
   `nix build`/`nix flake check`, or they are silently absent.
+- The write policy and its three agent presets (`forbidden`, `suggestions`,
+  `first-party`) are documented in [`docs/policy.md`](docs/policy.md) — read it
+  before assuming a write will auto-land or queue.
