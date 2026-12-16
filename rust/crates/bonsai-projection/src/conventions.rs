@@ -55,6 +55,18 @@ fn filed_under_live_topic(folded: &Fold, digest: &str) -> bool {
         .any(|members| !component.is_disjoint(members))
 }
 
+/// Whether any member of a schema lineage declares the Trunk root by URI.
+fn scopes_root_by_uri(folded: &Fold, component: &std::collections::HashSet<String>) -> bool {
+    component.iter().any(|member| {
+        folded
+            .artifacts
+            .get(member)
+            .and_then(|a| a.source_uri.as_deref())
+            .and_then(|uri| uri.strip_suffix("/_root.md"))
+            .is_some_and(|trunk| !trunk.is_empty() && !trunk.contains('/'))
+    })
+}
+
 fn unfiled_schemas(folded: &Fold) -> Vec<Violation> {
     let mut violations = Vec::new();
     let mut seen: std::collections::HashSet<Vec<String>> = std::collections::HashSet::new();
@@ -69,7 +81,10 @@ fn unfiled_schemas(folded: &Fold) -> Vec<Violation> {
             continue;
         }
         seen.insert(key.clone());
-        if filed_under_live_topic(folded, digest) {
+        // A schema whose source URI is the conventional root document scopes
+        // `_root` even without a separate membership event (see
+        // `schema::root_filings`); do not report it as unfiled.
+        if filed_under_live_topic(folded, digest) || scopes_root_by_uri(folded, &component) {
             continue;
         }
         let mut sorted: Vec<String> = component.iter().cloned().collect();

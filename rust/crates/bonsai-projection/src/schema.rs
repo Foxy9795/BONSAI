@@ -52,13 +52,59 @@ fn topic_filings(folded: &Fold, topic_id: &str) -> Vec<SchemaFiling> {
     filings
 }
 
+/// The root topic's schema filings: what is filed at ``_root``, plus every
+/// live schema artifact whose source URI is the conventional root document
+/// (``<trunk>/_root.md``).
+///
+/// The URI *is* a declaration of scope. Requiring a second, separate ``file``
+/// event made a freshly planted Trunk report its schema as missing even though
+/// the artifact was in the fold.
+fn root_filings(folded: &Fold) -> Vec<SchemaFiling> {
+    let mut filings = topic_filings(folded, "_root");
+    for (head, artifact) in &folded.artifacts {
+        if artifact.kind != Some(ArtifactKind::Schema) || !artifact.current {
+            continue;
+        }
+        let Some(trunk) = artifact
+            .source_uri
+            .as_deref()
+            .and_then(|uri| uri.strip_suffix("/_root.md"))
+        else {
+            continue;
+        };
+        if trunk.is_empty() || trunk.contains('/') {
+            continue;
+        }
+        if filings.iter().any(|f| f.head == *head) {
+            continue;
+        }
+        filings.push(SchemaFiling {
+            topic_id: "_root".to_string(),
+            head: head.clone(),
+            filed: Vec::new(),
+        });
+    }
+    filings.sort_by(|a, b| a.head.cmp(&b.head));
+    filings
+}
+
 /// topic id -> its schema filings, each resolved to the current head.
 pub fn schema_filings(folded: &Fold) -> HashMap<String, Vec<SchemaFiling>> {
     let mut result = HashMap::new();
     for topic_id in folded.topics.keys() {
-        let filings = topic_filings(folded, topic_id);
+        let filings = if topic_id == "_root" {
+            root_filings(folded)
+        } else {
+            topic_filings(folded, topic_id)
+        };
         if !filings.is_empty() {
             result.insert(topic_id.clone(), filings);
+        }
+    }
+    if !result.contains_key("_root") {
+        let filings = root_filings(folded);
+        if !filings.is_empty() {
+            result.insert("_root".to_string(), filings);
         }
     }
     result
@@ -66,7 +112,11 @@ pub fn schema_filings(folded: &Fold) -> HashMap<String, Vec<SchemaFiling>> {
 
 /// The single schema for a topic, or None; raises on two or more.
 pub fn schema_for(folded: &Fold, topic_id: &str) -> Result<Option<SchemaFiling>, AmbiguousSchema> {
-    let filings = topic_filings(folded, topic_id);
+    let filings = if topic_id == "_root" {
+        root_filings(folded)
+    } else {
+        topic_filings(folded, topic_id)
+    };
     if filings.len() > 1 {
         return Err(AmbiguousSchema {
             topic_id: topic_id.to_string(),
@@ -78,9 +128,6 @@ pub fn schema_for(folded: &Fold, topic_id: &str) -> Result<Option<SchemaFiling>,
 
 /// The schema filed at the conventional root topic ``_root``.
 pub fn store_schema(folded: &Fold) -> Result<Option<SchemaFiling>, AmbiguousSchema> {
-    if !folded.topics.contains_key("_root") {
-        return Ok(None);
-    }
     schema_for(folded, "_root")
 }
 
