@@ -263,10 +263,18 @@ svg#graph { display: block; width: 100%; height: 100%; user-select: none; }
 .edge { stroke-linecap: round; }
 
 .node { cursor: pointer; }
-.node circle {
-  stroke: rgba(0,0,0,0.45);
-  stroke-width: 1.5;
+.node .node-shape {
   transition: opacity 0.12s ease;
+}
+/* Items are small solid dots; topics are larger hollow rings sized by member count. */
+.node .dot {
+  stroke: rgba(0,0,0,0.45);
+  stroke-width: 1.2;
+}
+.node.topic .ring {
+  fill: var(--bg-sunken);
+  stroke: var(--topic);
+  stroke-width: 2.25;
 }
 .node text {
   fill: var(--text);
@@ -278,10 +286,10 @@ svg#graph { display: block; width: 100%; height: 100%; user-select: none; }
   pointer-events: none;
   dominant-baseline: middle;
 }
-.node.topic text { font-weight: 600; fill: #fff; }
-.node:hover circle { stroke: #fff; stroke-width: 2; }
-.node.selected circle { stroke: #fff; stroke-width: 2.5; }
-.node.superseded circle { opacity: 0.4; }
+.node.topic text { font-weight: 650; fill: #fff; }
+.node:hover .node-shape { stroke: #fff; stroke-width: 2; }
+.node.selected .node-shape { stroke: #fff; stroke-width: 2.5; }
+.node.superseded .node-shape { opacity: 0.4; }
 .node.superseded text { opacity: 0.5; }
 
 /* Obsidian-style hover focus: dim everything outside the neighbourhood. */

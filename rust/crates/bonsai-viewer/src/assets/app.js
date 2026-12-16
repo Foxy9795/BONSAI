@@ -5,7 +5,10 @@
  * topic DAG uses a Sugiyama-style layered layout (ranks from the roots via the
  * vendored dagre bundle, top-down, crossing reduction, a merged topic placed
  * once); the local view is a radial fan. Rendering is plain SVG, so
- * pan/zoom/drag and Obsidian-style hover focus stay ours.
+ * pan/zoom/drag and Obsidian-style hover focus stay ours. Nodes are
+ * dot-and-label glyphs: topics are hollow rings, items are small solid dots.
+ * Edges carry no arrowheads; subtopics are solid and see-also is a thin
+ * dashed secondary line.
  *
  * JSON API:
  *   GET /api/trunks   -> { trunks: [{name, seq, policy, counts, purpose, current}] }
@@ -38,13 +41,13 @@ const KIND_COLOR = {
 };
 
 const EDGE_STYLE = {
-  subtopic:    { color: '#6d747f', width: 1.6, dash: null,  arrow: true  },
-  see_also:    { color: '#6d747f', width: 1.2, dash: '5 4', arrow: false },
-  filed:       { color: '#3a4048', width: 1.0, dash: null,  arrow: false },
-  supports:    { color: '#2e9e5b', width: 1.6, dash: null,  arrow: true  },
-  contradicts: { color: '#d04545', width: 1.6, dash: null,  arrow: true  },
-  supersedes:  { color: '#e08a3c', width: 1.3, dash: '6 3', arrow: true  },
-  cites:       { color: '#3fb6b0', width: 1.2, dash: '2 3', arrow: true  },
+  subtopic:    { color: '#6d747f', width: 1.6, dash: null },
+  see_also:    { color: '#4f5661', width: 1.0, dash: '4 4' },
+  filed:       { color: '#3a4048', width: 1.0, dash: null },
+  supports:    { color: '#2e9e5b', width: 1.6, dash: null },
+  contradicts: { color: '#d04545', width: 1.6, dash: null },
+  supersedes:  { color: '#e08a3c', width: 1.3, dash: '6 3' },
+  cites:       { color: '#3fb6b0', width: 1.2, dash: '2 3' },
 };
 
 const state = {
@@ -72,7 +75,6 @@ const svg = document.getElementById('graph');
 const viewport = document.getElementById('viewport');
 const edgesLayer = document.getElementById('edges');
 const nodesLayer = document.getElementById('nodes');
-const defs = document.getElementById('defs');
 const canvasWrap = document.getElementById('canvas-wrap');
 const landingEl = document.getElementById('landing');
 const graphViewEl = document.getElementById('graphview');
@@ -144,7 +146,7 @@ function radius(node) {
     const total = memberTotal(node);
     return 10 + Math.min(14, Math.sqrt(total + 1) * 3);
   }
-  return 6;
+  return 4.5;
 }
 
 /* ------------------------------------------------------------- boot */
@@ -152,7 +154,6 @@ function radius(node) {
 document.addEventListener('DOMContentLoaded', init);
 
 function init() {
-  buildDefs();
   wireCanvas();
   backBtn.addEventListener('click', goBack);
   fitBtn.addEventListener('click', fitView);
@@ -170,21 +171,6 @@ function init() {
   });
   window.addEventListener('keydown', onKeyDown);
   loadTrunks();
-}
-
-function buildDefs() {
-  for (const [kind, style] of Object.entries(EDGE_STYLE)) {
-    if (!style.arrow) continue;
-    const marker = el('marker', {
-      id: 'arrow-' + kind,
-      viewBox: '0 0 10 10',
-      refX: '9', refY: '5',
-      markerWidth: '6', markerHeight: '6',
-      orient: 'auto', markerUnits: 'strokeWidth',
-    });
-    marker.appendChild(el('path', { d: 'M0,0 L10,5 L0,10 z', fill: style.color }));
-    defs.appendChild(marker);
-  }
 }
 
 function setView(view) {
@@ -578,7 +564,6 @@ function render() {
       class: 'edge edge-' + edge.kind,
     });
     if (style.dash) line.setAttribute('stroke-dasharray', style.dash);
-    if (style.arrow) line.setAttribute('marker-end', 'url(#arrow-' + edge.kind + ')');
     edgesLayer.appendChild(line);
     state.edgeEls.push({ el: line, kind: edge.kind, source: edge.source, target: edge.target });
   }
@@ -589,6 +574,7 @@ function render() {
   for (const node of state.nodes) {
     const p = state.pos[node.id];
     if (!p) continue;
+    const isTopic = node.kind === 'topic';
     const g = el('g', {
       class: 'node ' + node.kind + (node.current === false ? ' superseded' : ''),
       transform: 'translate(' + p.x + ',' + p.y + ')',
@@ -597,7 +583,13 @@ function render() {
     const title = el('title');
     title.textContent = node.kind === 'artifact' && node.source_uri ? node.source_uri : (node.label || node.id);
     g.appendChild(title);
-    g.appendChild(el('circle', { r: radius(node), fill: nodeColor(node) }));
+    // Shape carries the hierarchy: topics are hollow rings, items are solid dots.
+    const shape = el('circle', {
+      class: 'node-shape ' + (isTopic ? 'ring' : 'dot'),
+      r: radius(node),
+    });
+    if (!isTopic) shape.setAttribute('fill', nodeColor(node));
+    g.appendChild(shape);
     const text = el('text', { x: radius(node) + 5, y: 1 });
     text.textContent = nodeText(node, labelCounts);
     g.appendChild(text);

@@ -860,4 +860,31 @@ mod tests {
         bad_hops.insert("hops".into(), "lots".into());
         assert!(graph_params(&bad_hops, None).is_err());
     }
+
+    #[test]
+    fn graph_nodes_and_edges_share_one_visual_language() {
+        let html = assets::INDEX_HTML;
+        let js = assets::APP_JS;
+        let css = assets::APP_CSS;
+
+        // Obsidian-style dot-and-label nodes: topics are hollow rings and items
+        // are small solid dots, so the two tiers differ by shape, not just color.
+        assert!(js.contains("'node-shape ' + (isTopic ? 'ring' : 'dot')"));
+        assert!(js.contains("if (!isTopic) shape.setAttribute('fill', nodeColor(node));"));
+        assert!(css.contains(".node.topic .ring"));
+        assert!(css.contains(".node .dot"));
+        assert!(html.contains("id=\"nodes\""));
+
+        // Subtopics are solid; see-also is a thinner, muted dashed line so it
+        // reads as secondary; no edge carries an arrowhead.
+        assert!(js.contains("subtopic:    { color: '#6d747f', width: 1.6, dash: null }"));
+        assert!(js.contains("see_also:    { color: '#4f5661', width: 1.0, dash: '4 4' }"));
+        assert!(!js.contains("arrow:"));
+        assert!(
+            !js.contains("marker"),
+            "edges must be drawn without arrowheads"
+        );
+        assert!(!js.contains("buildDefs"));
+        assert!(!html.contains("id=\"defs\""));
+    }
 }
