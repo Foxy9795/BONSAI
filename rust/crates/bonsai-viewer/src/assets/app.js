@@ -63,6 +63,7 @@ const state = {
   contentToken: 0,
   loading: false,             // a graph request is in flight
   stack: [],                  // navigation history: [{view, trunk, focus}]
+  trunks: [],                 // cached /api/trunks rows, stable order for the rail
 };
 
 let graphToken = 0;           // increments each loadGraph; stale responses bail
@@ -76,6 +77,7 @@ const canvasWrap = document.getElementById('canvas-wrap');
 const landingEl = document.getElementById('landing');
 const graphViewEl = document.getElementById('graphview');
 const trunkListEl = document.getElementById('trunk-list');
+const railListEl = document.getElementById('rail-list');
 const backBtn = document.getElementById('back');
 const fitBtn = document.getElementById('fit');
 const crumbsEl = document.getElementById('crumbs');
@@ -166,6 +168,7 @@ function init() {
     state.query = searchInput.value.trim().toLowerCase();
     applyFilter();
   });
+  window.addEventListener('keydown', onKeyDown);
   loadTrunks();
 }
 
@@ -204,10 +207,90 @@ async function loadTrunks() {
     const data = await res.json();
     if (!res.ok || data.error) return showError(data.error || 'trunks failed');
     const trunks = (data.trunks || []).sort((a, b) => (b.current - a.current));
+    state.trunks = trunks;
     renderLanding(trunks);
+    renderRail();
   } catch (err) {
+    state.trunks = [];
+    renderRail();
     showError('cannot reach the viewer API: ' + err.message);
   }
+}
+
+/// The left rail lists every Trunk with its purpose line; the active one is
+/// highlighted and each row switches on click (or its number key).
+function renderRail() {
+  if (!railListEl) return;
+  railListEl.innerHTML = '';
+  for (const [index, trunk] of state.trunks.entries()) {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'rail-trunk' + (trunk.name === state.trunk ? ' current' : '');
+    if (trunk.name === state.trunk) item.setAttribute('aria-current', 'true');
+    item.setAttribute('data-trunk', trunk.name);
+    const key = String(index + 1);
+    const detail = trunk.error
+      ? '<span class="rail-purpose err">' + escapeHtml(trunk.error) + '</span>'
+      : '<span class="rail-purpose">' + escapeHtml(trunk.purpose || 'No purpose line.') + '</span>';
+    item.innerHTML =
+      '<span class="rail-key">' + escapeHtml(key) + '</span>' +
+      '<span class="rail-body">' +
+        '<span class="rail-name">' + escapeHtml(trunk.name) + '</span>' +
+        detail +
+      '</span>';
+    item.addEventListener('click', () => switchTrunk(trunk.name));
+    railListEl.appendChild(item);
+  }
+  if (!state.trunks.length) {
+    railListEl.innerHTML = '<p class="rail-empty">No Trunks registered.</p>';
+  }
+}
+
+/// Switch the graph to another Trunk (one keystroke from the rail or 1..n).
+async function switchTrunk(name) {
+  if (!name) return;
+  if (state.view === 'trunk' && state.trunk === name && state.focus === null) return;
+  state.trunk = name;
+  state.focus = null;
+  state.selected = null;
+  state.stack = [];
+  state.query = '';
+  searchInput.value = '';
+  showGraphView();
+  renderRail();
+  await loadGraph('topics', null);
+}
+
+let keyBuffer = '';
+let keyTimer = null;
+
+function onKeyDown(ev) {
+  if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  const target = ev.target;
+  if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' ||
+      target.tagName === 'SELECT' || target.isContentEditable)) return;
+  if (!/^\d$/.test(ev.key) || !state.trunks.length) return;
+
+  // Up to nine Trunks: one key switches immediately. More than nine: buffer
+  // digits briefly so every Trunk stays reachable by its number.
+  if (state.trunks.length <= 9) {
+    const index = Number(ev.key) - 1;
+    if (index < 0 || index >= state.trunks.length) return;
+    ev.preventDefault();
+    switchTrunk(state.trunks[index].name);
+    return;
+  }
+
+  ev.preventDefault();
+  keyBuffer = (keyBuffer === '0' ? '' : keyBuffer) + ev.key;
+  clearTimeout(keyTimer);
+  const commit = () => {
+    const index = Number(keyBuffer) - 1;
+    keyBuffer = '';
+    if (index >= 0 && index < state.trunks.length) switchTrunk(state.trunks[index].name);
+  };
+  if (keyBuffer.length >= String(state.trunks.length).length) commit();
+  else keyTimer = setTimeout(commit, 650);
 }
 
 function renderLanding(trunks) {
@@ -252,6 +335,7 @@ async function openTrunk(trunk) {
   state.focus = null;
   state.selected = null;
   showGraphView();
+  renderRail();
   await loadGraph('topics', null);
 }
 
@@ -625,7 +709,7 @@ function updateStats(scope) {
 
 function updateHint(scope) {
   hintEl.textContent = scope === 'topics'
-    ? 'Click a topic to expand it. Drag to pan, scroll to zoom, F to fit.'
+    ? 'Click a topic to expand it. Drag to pan, scroll to zoom, F to fit. Press 1–9 to switch Trunks.'
     : 'Click a node to read it. Drag to pan, scroll to zoom, F to fit.';
 }
 
@@ -641,6 +725,7 @@ function goBack() {
   state.focus = prev.focus;
   state.selected = null;
   showGraphView();
+  renderRail();
   if (prev.view === 'trunk') return loadGraph('topics', null);
   return loadGraph('all', prev.focus);
 }

@@ -800,11 +800,22 @@ mod tests {
 
     #[test]
     fn viewer_shell_opens_fitted_topic_dag_with_fit_control() {
-        assert!(assets::INDEX_HTML.contains("id=\"fit\""));
+        assert!(assets::INDEX_HTML.contains("id="fit""));
         assert!(assets::APP_JS.contains("getElementById('fit')"));
         assert!(assets::APP_JS.contains("fitBtn.addEventListener('click', fitView)"));
         assert!(assets::APP_JS.contains("loadGraph('topics', null)"));
         assert!(assets::APP_JS.contains("function fitView()"));
+    }
+
+    #[test]
+    fn shell_has_a_trunk_rail_with_number_key_switching() {
+        assert!(assets::INDEX_HTML.contains("id="trunk-rail""));
+        assert!(assets::INDEX_HTML.contains("id="rail-list""));
+        assert!(assets::APP_JS.contains("function renderRail"));
+        assert!(assets::APP_JS.contains("function switchTrunk"));
+        assert!(assets::APP_JS.contains("window.addEventListener('keydown', onKeyDown)"));
+        assert!(assets::APP_JS.contains("state.trunks[index].name"));
+        assert!(assets::APP_CSS.contains("#trunk-rail"));
     }
 
     #[test]

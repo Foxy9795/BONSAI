@@ -162,7 +162,89 @@ body { overflow: hidden; }
   white-space: nowrap;
 }
 
-#stage { flex: 1 1 auto; display: flex; min-height: 0; }
+#workspace { flex: 1 1 auto; display: flex; min-height: 0; }
+
+/* ------------------------------------------------------------- trunk rail */
+
+#trunk-rail {
+  flex: 0 0 236px;
+  min-width: 0;
+  background: var(--bg-raised);
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+  padding: 10px 8px;
+}
+
+.rail-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  padding: 4px 8px 8px;
+}
+
+.rail-list { display: flex; flex-direction: column; gap: 4px; }
+
+.rail-trunk {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid transparent;
+  border-left: 3px solid transparent;
+  border-radius: 7px;
+  padding: 7px 8px;
+  font: inherit;
+  cursor: pointer;
+}
+.rail-trunk:hover { background: var(--bg-sunken); }
+.rail-trunk.current {
+  background: var(--bg-sunken);
+  border-color: var(--line);
+  border-left-color: var(--accent);
+}
+.rail-trunk .rail-key {
+  flex: 0 0 auto;
+  min-width: 18px;
+  height: 18px;
+  line-height: 18px;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.rail-trunk.current .rail-key {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.rail-trunk .rail-body { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.rail-trunk .rail-name {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rail-trunk.current .rail-name { color: var(--accent); }
+.rail-trunk .rail-purpose {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.rail-trunk .rail-purpose.err { color: #ff8f8f; }
+.rail-empty { color: var(--muted); font-size: 12px; padding: 6px 8px; }
+
+#stage { flex: 1 1 auto; display: flex; min-height: 0; min-width: 0; }
 
 #canvas-wrap {
   position: relative;
