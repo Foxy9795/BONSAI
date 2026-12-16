@@ -10,7 +10,7 @@ publish.workspace = true
 [dependencies]
 bonsai = { path = "../bonsai" }
 fs2 = "0.4"
-notify = "6"
+notify = "9"
 
 [[bin]]
 name = "bonsai-watch"
