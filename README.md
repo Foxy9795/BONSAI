@@ -6,6 +6,34 @@ A local-first, append-only knowledge store built on a content-addressed blob sto
 
 The implementation is **Rust** (`rust/`). The original Python reference is archived at tag `python-final`.
 
+## Vision
+
+Bonsai is a substrate for personal knowledge work — research, note taking, and
+system building — designed for a "ricebuddy"-style setup: an AI agent that
+helps manage and customize a Linux installation. A per-Trunk policy decides
+which agent writes land directly, which queue for human approval, and which
+are refused ([docs/policy.md](docs/policy.md)); when approval is required, the
+human is the approver for now (multi-user is a later, separate question). The near-term
+focus is approval friction first, then general UX, working toward a public beta.
+
+It is meant to replace scattered notes and agent context with a structured
+tree of topics and knowledge — Obsidian-graph-like in feel, but a tree, not a
+cloud of disconnected nodes. What it refuses to be
+is equally deliberate: local-first with no server or sync service; no models on
+the read path (folds, search and recall are deterministic and offline);
+tamper-evidence rather than authentication (author labels are self-declared and
+`verify` detects tampering, not identity).
+
+Today the app expresses part of this: the viewer's read-only graph/rail/detail
+explorer already shows the structured-tree idea, while approval is still
+CLI-only with no approval UI in the viewer — which is why approval friction is
+the first priority.
+
+Success for the beta looks like a sleek, usable app with a satisfying graph
+view, easy installation, and a coherent niche — a structured store rather than
+a cloud of disconnected notes — meant for release to other people once it is
+fully working and tested.
+
 ## Core Model
 
 - **Content-addressed identity:** Artifacts and beliefs are identified by `sha256(bytes)`, never by file path. Citations target byte spans (`{hash, offset, length}`). Topic IDs are the only non-content identifiers (opaque and permanent).
@@ -26,13 +54,19 @@ nix profile add github:ineptalchemist/BONSAI
 ```
 
 This installs `bonsai`, `bonsai-viewer`, `bonsai-watch`, and `bonsai-mcp`. See
-[`docs/install.md`](docs/install.md) for the clean-machine walkthrough: run the
-CLI, create a Trunk, and start the viewer. You can also run it without
-installing: `nix run github:ineptalchemist/BONSAI -- --help`.
+[`docs/install.md`](docs/install.md) for the clean-machine walkthrough and
+[`docs/user-guide.md`](docs/user-guide.md) for a guided tour. You can also run
+it without installing: `nix run github:ineptalchemist/BONSAI -- --help`.
 
 ## Quickstart
 
-Writes require an explicit `--author human|agent|root` before the subcommand (there is no default). See `docs/agent-guide.md` for the agent workflow and rejection codes, or run `bonsai --help`.
+Data writes require an explicit `--author human|agent|root` before the
+subcommand (there is no default; `plant` and `climb` are registry commands and
+take none). Digests below come from `fold --full` or `view --full` (they print 12-char
+prefixes by default): `cite` needs the full 64-hex digest of both its claim and
+its target. For a step-by-step tour, see
+[`docs/user-guide.md`](docs/user-guide.md); for the agent workflow and
+rejection codes, see `docs/agent-guide.md`, or run `bonsai --help`.
 
 ```sh
 # Trunks (independent stores)
@@ -40,16 +74,22 @@ bonsai plant work                                  # create & switch to a Trunk
 bonsai climb                                       # list Trunks (* marks current)
 bonsai climb work                                  # switch Trunks (or pass --trunk work)
 
-# Artifacts, beliefs, facts, and citations
-bonsai --author human arrive paper.pdf --uri work/paper.pdf --kind source
-bonsai --author human believe "mixing tasks hurts retrieval"
-bonsai --author human cite <belief-digest> <artifact-digest> --offset 0 --length 120
-bonsai --author human fact boot.loader choice systemd-boot --reason "UEFI-only"
-
-# Topics and filing
+# Topics: a DAG, so create the parent before the child
 bonsai --author human topic retrieval --name "Retrieval"
+bonsai --author human topic memory --name "Memory"
 bonsai --author human subtopic memory retrieval
-bonsai --author human link retrieval <digest>
+
+# Artifacts, beliefs, and citations
+mkdir -p notes && printf "Interleaving beats massed practice.\n" > notes/interleaving.md
+bonsai --author human arrive notes/interleaving.md --kind note
+bonsai --author human believe "mixing tasks hurts retrieval"
+bonsai fold --full                                 # full 64-hex digests for link/cite
+bonsai --author human link retrieval <belief-digest>          # file the belief
+bonsai --author human cite <belief-digest> <artifact-digest> \
+  --offset 0 --length 36                                      # claim must be full 64-hex
+
+# Facts (keyed registry, latest write wins)
+bonsai --author human fact boot.loader choice systemd-boot --reason "UEFI-only"
 
 # Inspect and search
 bonsai fold                                        # summary of current state (--json for machines)
@@ -57,7 +97,6 @@ bonsai view Retrieval                              # inspect a topic, digest, UR
 bonsai search "retrieval quality"                  # deterministic token filter (--match phrase for literal)
 bonsai recall "retrieval quality"                  # BM25F-ranked candidates
 bonsai graph                                       # topic DAG as Mermaid (also --format dot|tree)
-bonsai-viewer --trunk work --open                  # local read-only web UI
 
 # Agent proposals and review
 bonsai policy                                      # show Trunk policy (forbidden | suggestions | first-party)
@@ -68,19 +107,32 @@ bonsai --author human decline <proposal> --text "out of scope"
 bonsai --author human review                       # interactive queue review
 
 # Sync, watch, and health checks
-bonsai --author human sync ~/notes --kind note     # arrive changed *.md files
-bonsai --author human track ~/notes/spec.md        # mark a source URI as watched
+bonsai --author human sync notes --kind note        # arrive changed *.md files
+bonsai --author human roots add notes "$PWD/notes"  # register a sync root (absolute path required)
+bonsai --author human track notes/interleaving.md   # mark a source URI as watched
 bonsai --author system refresh                     # mirror changes for tracked URIs
 bonsai verify                                      # verify hash chain and all stored blobs
 bonsai check                                       # audit schema conventions and lineage
+
+bonsai-viewer --trunk work --open                  # local read-only web UI
 ```
+
+## Viewer
+
+`bonsai-viewer --trunk work --open` serves a local, read-only web UI over one
+Trunk: a landing page of Trunk cards, a rail with each Trunk's purpose and
+number-key switching, a layered topic graph with a radial local view around a
+focused node (topic rings, dashed `see-also` edges), a detail panel for
+topics/facts/artifacts/beliefs, and a label filter. It binds loopback only by
+default, accepts `GET` only, and has no write, proposal, or approval UI — the
+approval queue stays in the CLI (see `docs/user-guide.md`).
 
 ## Authority & Storage
 
 - **Trunks** are fully isolated stores (own CAS + log). Searches never cross Trunks.
-- **Agent policy** is per-Trunk: `forbidden` rejects agent writes; `suggestions` (default) queues them as `rejected-claim` proposals for human `approve`/`decline`; `first-party` lets agents write directly (except `choice` facts, `approval`, `sensitivity-mark`, and `policy-set`, which always require human/root).
+- **Agent policy** is per-Trunk: `forbidden` rejects agent writes; `suggestions` (default) queues them as `rejected-claim` proposals for human `approve`/`decline`; `first-party` lets most agent writes land directly. The exact per-command outcome for each preset is [`docs/policy.md`](docs/policy.md).
 - **Tamper-evidence, not authentication:** `--author` is self-declared. `verify` checks the hash chain against `<store>/log.db.head` and re-hashes stored blobs.
-- **Permissions:** Stores default to `~/.bonsai/` (override with `--root` or `$BONSAI_ROOT`) and are created owner-only (`0700`/`0600`). Under a `setgid` parent directory (or with `bonsai plant --shared` / `bonsai init --shared`) they use shared group modes (`02770`/`0660`).
+- **Storage:** A planted Trunk lives at `$XDG_DATA_HOME/bonsai/<name>` (typically `~/.local/share/bonsai/<name>`) and is registered in `~/.config/bonsai/trunks.json`. A command resolves its store as `--root <path>` (that exact path) → `--trunk <name>` → `$BONSAI_ROOT` (that exact path) → `$BONSAI_TRUNK` → the registry's current Trunk → `~/.bonsai/` as a last-resort default. Stores are created owner-only (`0700`/`0600`); under a `setgid` parent directory (or with `bonsai plant --shared` / `bonsai init --shared`) they use shared group modes (`02770`/`0660`).
 
 ## Data safety & security
 
@@ -104,6 +156,7 @@ The Rust workspace in `rust/` follows a strict one-way dependency stack (`substr
 | `rust/crates/bonsai-watch/` | Event-driven note-mirror watcher (`bonsai-watch`) |
 | `rust/crates/bonsai-viewer/` | Read-only local web viewer (`bonsai-viewer`) |
 | `rust/conformance/` | Golden test vectors from the Python reference, replayed by Rust tests |
+| `docs/user-guide.md` | End-user guide: first Trunk, viewer, approval workflow |
 | `docs/agent-guide.md` | Agent-facing CLI rules and recipes |
 | `docs/data-safety.md` | Backups, verification, failure modes, and recovery |
 | `docs/supply-chain.md` | Dependency, license, advisory, and flake-input policy |

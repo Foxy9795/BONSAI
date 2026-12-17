@@ -2,7 +2,8 @@
 
 For an agent driving the `bonsai` CLI. It assumes you know nothing about the
 store you are about to write to. Read the Trunk's `_root` schema first — it says
-what belongs there; this says how to act.
+what belongs there; this says how to act. (A human's first-run walkthrough is
+[`user-guide.md`](user-guide.md).)
 
 The store is an append-only log projected into a deterministic fold
 (`view = fold(log)`). Nothing is edited or deleted: corrections are new events.
@@ -82,26 +83,27 @@ its common domains (non-exhaustive); keys already in use include
 A `value` fact needs a cite, but not a span. Cite the whole document
 (`cite <claim> <digest>` with no offset/length) when the claim rests on the
 document broadly; reserve a precise span for a research claim or a contested
-fact. Standing sources — `AGENTS.md` and `SYSTEM_AT_A_GLANCE.md` in `system` —
-are the usual targets.
+fact. Standing current-state documents (e.g. the project's `AGENTS.md`) are the
+usual targets.
 
 Two rules keep that cheapness honest:
 
 - **Re-arrive a living document before you cite it.** A cite names a version,
-  and `AGENTS.md`/`SYSTEM_AT_A_GLANCE.md` keep changing. `arrive` the file
+  and current-state documents (like a vault's `AGENTS.md`) keep changing. `arrive` the file
   first, then cite the *new* head. `stale_evidence` only notices a cite once the
   head moves past it — it cannot tell that a snapshot was already old when the
   cite was made. Citing a two-month-old copy of a current-state file is how a
   whole store ends up grounded in text that contradicts it.
-- **A source handle is stable, not a path.** Vault files use their absolute
-  path as `source_uri`; notes ingested from Basic Memory use the note's
-  permalink plus `.md` (`memory/env/<slug>.md`). Re-ingest with the same handle
-  — a different spelling arrives a second artifact instead of superseding the
-  first.
+- **A source handle is stable, not a path.** Files use their path as
+  `source_uri`; notes ingested from another tool keep that tool's handle (e.g.
+  a permalink). Re-ingest with the same handle — a different spelling arrives a
+  second artifact instead of superseding the first.
 
 ## Authority: what your write will do
 
-`bonsai --trunk X policy` names the preset. Under `suggestions` (the default)
+`bonsai --trunk X policy` names the preset; [`policy.md`](policy.md) is the
+authoritative per-command table for every preset. Under `suggestions` (the
+default)
 the gate sorts an agent's writes into three outcomes:
 
 | your command | outcome under `suggestions` |
@@ -158,11 +160,11 @@ bonsai --trunk projects view _root
 bonsai --trunk projects check
 
 # A file that lives outside a sync root: keep a stable handle with --uri
-bonsai --trunk system --author agent arrive /home/oca/AGENTS.md \
-  --uri /home/oca/AGENTS.md --kind source
+bonsai --trunk system --author agent arrive ~/notes/AGENTS.md \
+  --uri ~/notes/AGENTS.md --kind source
 
 # Circulate: file an existing item (proposal under suggestions)
-bonsai --trunk projects --author agent link taproot notes_directory/taproot/design.md
+bonsai --trunk projects --author agent link taproot notes/taproot/design.md
 
 # A belief, then cite the spans that support it
 bonsai --trunk system --author agent believe "The canonical description is AGENTS.md."
@@ -189,20 +191,20 @@ Bulk work is the human's, but you can prepare and prove it:
 
 ```bash
 # Agent: queue one proposal per changed file (requires the suggestions preset)
-bonsai --trunk projects --author agent sync /home/oca/notes_directory/bonsai_decisions \
-  --uri-prefix notes_directory/bonsai_decisions --kind decision --propose
+bonsai --trunk projects --author agent sync ~/notes/bonsai_decisions \
+  --uri-prefix notes/bonsai_decisions --kind decision --propose
 
 # Agent: dry-run only; report the summary to the human
-bonsai --trunk projects --author agent sync /home/oca/notes_directory/bonsai_decisions \
-  --uri-prefix notes_directory/bonsai_decisions --kind decision --dry-run
+bonsai --trunk projects --author agent sync ~/notes/bonsai_decisions \
+  --uri-prefix notes/bonsai_decisions --kind decision --dry-run
 
 # Human: the same command with --author human commits it
-#   bonsai --trunk projects --author human sync /home/oca/notes_directory/bonsai_decisions \
-#     --uri-prefix notes_directory/bonsai_decisions --kind decision
+#   bonsai --trunk projects --author human sync ~/notes/bonsai_decisions \
+#     --uri-prefix notes/bonsai_decisions --kind decision
 
 # Human: bulk filing (agents are refused by design)
 #   bonsai --trunk projects --author human link bonsai \
-#     --under notes_directory/bonsai_decisions
+#     --under notes/bonsai_decisions
 
 # Human: unlink (forbidden for agents by default)
 #   bonsai --trunk projects --author human unlink taproot <item> \
@@ -293,8 +295,8 @@ id.
   arrival had no `supersedes`, and 4 memberships had to be re-linked.
 - **URI spelling drift.** Absolute vs relative paths, or a changed prefix, make
   auto-supersede and kind inheritance miss without any error.
-- **Cross-Trunk sync.** 17 files from `nixos/` and `personal_brands/` were
-  synced into `projects` and withdrawn the same day.
+- **Cross-Trunk sync.** 17 files belonging to two other Trunks were synced
+  into `projects` and withdrawn the same day.
 - **Count rot.** Three schemas were re-arrived only to fix census numbers.
 
 ## Reading the store
@@ -369,7 +371,7 @@ of each kind goes.
 Local conventions only: the URI prefix, a kind rule, a topic that stays isolated.
 
 ## How to act
-The ten hard rules from `~/bonsai/docs/agent-guide.md`, or a pointer to it.
+The ten hard rules from `docs/agent-guide.md`, or a pointer to it.
 ```
 
 
