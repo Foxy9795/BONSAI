@@ -10,6 +10,12 @@ ISO 8601 (UTC). See [docs/releasing.md](docs/releasing.md) for the process.
 
 ## [Unreleased]
 
+### Changed
+
+- Upgrade the watcher's `notify` dependency to 9.0.0, raising the minimum
+  supported Rust version to 1.91.0 and allowing the `BSL-1.0` license for its
+  `xxhash-rust` dependency.
+
 ### Fixed
 
 - `choice-uncited` in `conventions check` accepts a choice fact's inline

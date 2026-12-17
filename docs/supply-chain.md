@@ -20,8 +20,8 @@ configuration is [`rust/deny.toml`](../rust/deny.toml) and covers four checks:
 | Check | Policy |
 | --- | --- |
 | `advisories` | RustSec advisories fail the build. Vulnerable or yanked crates must be upgraded. An ignore is allowed only with a concrete reason in `deny.toml` (currently one: `chrono`, pulled transitively by `rmcp`/`schemars`, not used by bonsai directly). |
-| `licenses` | Permissive licenses only: `MIT`, `Apache-2.0`, `ISC`, `Zlib`, `Unlicense`, `CC0-1.0`, `Unicode-3.0` (plus `MIT OR Apache-2.0` for workspace crates, which matches the repo license). New licenses require an explicit decision here and a note in this file. Copyleft licenses are not allowed. |
-| `bans` | Duplicate major versions fail the build; the three current transitive exceptions (`bitflags` 1, `mio` 0.8, `syn` 2) are listed with reasons and must be revisited when their parents are upgraded. Wildcards are allowed only because workspace path dependencies are `publish = false`. |
+| `licenses` | Permissive licenses only: `MIT`, `Apache-2.0`, `ISC`, `Zlib`, `BSL-1.0`, `Unlicense`, `CC0-1.0`, `Unicode-3.0` (plus `MIT OR Apache-2.0` for workspace crates, which matches the repo license). `BSL-1.0` (Boost Software License 1.0) is accepted for `xxhash-rust`, a transitive dependency of `notify` 9. New licenses require an explicit decision here and a note in this file. Copyleft licenses are not allowed. |
+| `bans` | Duplicate major versions fail the build; the current transitive exception (`syn` 2) is listed with a reason and must be revisited when its parent is upgraded. Wildcards are allowed only because workspace path dependencies are `publish = false`. |
 | `sources` | Only crates.io is allowed. Git dependencies must be added to `allow-git` with a justification, and registry sources other than crates.io are denied. |
 
 The graph is checked for the two Linux targets the flake builds
