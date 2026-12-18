@@ -35,9 +35,9 @@ untrusted or malformed one is treated as `forbidden`.
 
 | Preset | Effect on agent rows |
 |---|---|
-| `forbidden` | Removes the 13 relaxable rows and the 2 proposal-only rows. No agent write can land. |
+| `forbidden` | Removes all 17 relaxable rows. No agent write can land. |
 | `suggestions` | The baseline (default): only `topic-create` lands directly; the other proposable rows queue; everything else is forbidden. |
-| `first-party` | Lifts all 13 relaxable rows to `allow` (direct agent writes); proposal-only and pinned rows stay as they are. |
+| `first-party` | Lifts all 17 relaxable rows to `allow` (direct agent writes); pinned rows stay as they are. |
 
 ## Exact agent table
 
@@ -55,45 +55,37 @@ untrusted or malformed one is treated as `forbidden`.
 | `fact-replaced` / `track` | forbidden | queues | lands | replacement track fact |
 | `fact-added` / `value` | forbidden | queues | lands | `fact <claim> value <v> --cite …` |
 | `fact-replaced` / `value` | forbidden | queues | lands | replacement value fact |
-| `fact-added` / `choice` | forbidden | queues | **queues** (proposal-only) | `fact <claim> choice <v> --reason …` |
-| `fact-replaced` / `choice` | forbidden | queues | **queues** (proposal-only) | replacement choice fact |
+| `fact-added` / `choice` | forbidden | queues | lands | `fact <claim> choice <v> --reason …` |
+| `fact-replaced` / `choice` | forbidden | queues | lands | replacement choice fact |
 | `withdraw` | forbidden | forbidden | lands | `withdraw`, `unlink` |
 | `policy-set` | queues (pinned) | queues (pinned) | queues (pinned) | `policy --set` |
-| `fact-added` / `name` | forbidden | forbidden | forbidden | `fact <claim> name <v>` |
-| `fact-replaced` / `name` | forbidden | forbidden | forbidden | replacement name fact |
+| `fact-added` / `name` | forbidden | forbidden | lands | `fact <claim> name <v>` |
+| `fact-replaced` / `name` | forbidden | forbidden | lands | replacement name fact |
 | `approval` | forbidden | forbidden | forbidden | `approve` (CLI also refuses agents) |
 | `proposal-declined` | forbidden | forbidden | forbidden | `decline` (CLI also refuses agents) |
 | `sensitivity-mark` | forbidden | forbidden | forbidden | `mark` |
 
 ### Relaxable rows
 
-`RELAXABLE_KEYS` has 13 rows. They are the rows a preset may move:
+`RELAXABLE_KEYS` has 17 rows. They are the rows a preset may move:
 
 - `artifact-arrived`, `belief-added`, `link`, `topic-create`
 - `edge` / `see-also`, `edge` / `subtopic`
-- `fact-added` and `fact-replaced` for `membership`, `track`, and `value`
+- `fact-added` and `fact-replaced` for `membership`, `track`, `value`, `choice`, and `name`
 - `withdraw`
 
-Under `suggestions` they are refused `approval-required` (except `topic-create`,
-which is already `allow`); under `first-party` they are all `allow`; under
-`forbidden` they are removed.
-
-### Proposal-only rows
-
-`PROPOSAL_ONLY_KEYS` is exactly two rows: `fact-added` / `choice` and
-`fact-replaced` / `choice`. No preset lifts a choice to `allow` (D87), so they
-queue under both `suggestions` and `first-party`. `forbidden` removes them like
-everything else, so the refusal there is `forbidden`, not a proposal.
-
-Membership and track are **not** proposal-only: they are in `RELAXABLE_KEYS`,
-so they queue under `suggestions` and land directly under `first-party`.
+Under `suggestions` each row keeps its baseline verdict (`topic-create` is
+`allow`; `subtopic` and `withdraw` are `forbidden`; the rest require approval);
+under `first-party` they are all `allow`; under `forbidden` they are removed.
+There are no proposal-only rows: `choice` and `name` facts are relaxable like
+the other content facts.
 
 ### Pinned rows
 
-`policy-set` is present for agents as `require-approval` and is in neither key
-list, so it queues in all three presets — including `forbidden`. The other
-agent rows (`approval`, `proposal-declined`, `sensitivity-mark`, and the `name`
-fact kind) have no agent key at all: they are forbidden in every preset.
+`policy-set` is present for agents as `require-approval` and is not in
+`RELAXABLE_KEYS`, so it queues in all three presets — including `forbidden`.
+The other agent rows (`approval`, `proposal-declined`, `sensitivity-mark`) have
+no agent key at all: they are forbidden in every preset.
 
 ## Other actors
 
@@ -115,7 +107,8 @@ withdraw only agent-authored content (`target-not-owned`); cites and link
 subjects must resolve; `value` facts require cites; `choice` facts require a
 reason.
 
-Bulk operations are CLI-level refusals for agents, not policy rows: `sync`
-without `--propose` and `link --under` are human/root only; `sync --propose` is
-the agent path and only works when the preset is `suggestions`, queuing one
-`artifact-arrived` proposal per changed file.
+Bulk operations are CLI-level checks for agents, not policy rows: outside
+`first-party`, `sync` without `--propose`, `link --under`, and an initial
+`track` with no live arrival are human/root only; under `first-party` agents
+may run them directly. `sync --propose` remains the `suggestions` path and
+queues one `artifact-arrived` proposal per changed file.

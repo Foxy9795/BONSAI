@@ -1,5 +1,5 @@
 {
-  "comment": "Per-Trunk authority presets (D85): default suggestions, first-party direct agent writes with the ownership confine (target-not-owned), forbidden clearing the relaxable and proposal-only rows, latest-wins adoption, the pinned agent policy-set row, and policy-set structural rules.",
+  "comment": "Per-Trunk authority presets (D85): default suggestions, first-party direct agent writes with the ownership confine (target-not-owned), forbidden clearing the relaxable rows, latest-wins adoption, the pinned agent policy-set row, and policy-set structural rules.",
   "blobs": {
     "fpdoc": "First-party doc.",
     "fpbel": "Agent belief in first-party.",

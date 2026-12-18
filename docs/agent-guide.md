@@ -21,7 +21,7 @@ below are about *honesty and order*, not safety of the bytes.
   `contradicts` links, not stored.
 - **Fact** — the keyed registry, latest-wins by `(kind, claim)`:
   `value` (keyed *observed* state, cites required), `choice` (keyed *chosen*
-  state, `--reason` required, human-committed), `membership` (filing),
+  state, `--reason` required), `membership` (filing),
   `name` (display-name registry), `track` (tracked source).
 - **Topics** are the index: a DAG of `subtopic` / `see-also` edges. `link`
   appends membership facts; `misc` is the fold's view of unfiled content.
@@ -114,9 +114,11 @@ the gate sorts an agent's writes into three outcomes:
 | `sync` of a tree, `link --under` | refused as a bulk write; `sync --propose` queues one proposal per file, `link --under` stays human-run |
 | `approve`, `policy --set`, `mark` | human/root only |
 
-`first-party` lets the proposable rows land directly — except `fact choice`,
-which stays proposal-only at every preset. `forbidden` refuses them too. A
-`forbidden` refusal is final — never re-run it as another author.
+`first-party` lets all relaxable rows land directly — including `fact choice`
+and `fact name`, plus `sync`, `link --under`, and `track` — while pinned rows
+(`approve`, `decline`, `policy --set`, `mark`) stay human/root only. `forbidden`
+refuses agent writes too. A `forbidden` refusal is final — never re-run it as
+another author.
 
 An approval commits the proposal's embedded event verbatim, or (with `--edit`)
 the human's amended version. **Do not re-run the write after it is approved** —
@@ -173,7 +175,7 @@ bonsai --trunk system search "canonical description" --json   # -> results[].dig
 bonsai --trunk system --author agent cite <belief-digest> <artifact-digest> \
   --offset 5772 --length 38
 
-# A keyed choice is human-committed: an agent proposes it and is refused
+# A keyed choice: lands directly under first-party (queues under suggestions)
 bonsai --trunk system --author agent fact boot.loader choice systemd-boot \
   --reason "UEFI-only, no config regen"
 
@@ -187,12 +189,17 @@ bonsai --trunk projects check --strict
 bonsai --trunk projects verify
 ```
 
-Bulk work is the human's, but you can prepare and prove it:
+Bulk work lands directly under `first-party`; under `suggestions` it is the
+human's, and you can prepare and prove it:
 
 ```bash
 # Agent: queue one proposal per changed file (requires the suggestions preset)
 bonsai --trunk projects --author agent sync ~/notes/bonsai_decisions \
   --uri-prefix notes/bonsai_decisions --kind decision --propose
+
+# Agent in a first-party Trunk: the same sync lands directly
+#   bonsai --trunk projects --author agent sync ~/notes/bonsai_decisions \
+#     --uri-prefix notes/bonsai_decisions --kind decision
 
 # Agent: dry-run only; report the summary to the human
 bonsai --trunk projects --author agent sync ~/notes/bonsai_decisions \
@@ -202,11 +209,11 @@ bonsai --trunk projects --author agent sync ~/notes/bonsai_decisions \
 #   bonsai --trunk projects --author human sync ~/notes/bonsai_decisions \
 #     --uri-prefix notes/bonsai_decisions --kind decision
 
-# Human: bulk filing (agents are refused by design)
+# Human: bulk filing under suggestions (agents may run it under first-party)
 #   bonsai --trunk projects --author human link bonsai \
 #     --under notes/bonsai_decisions
 
-# Human: unlink (forbidden for agents by default)
+# Human: unlink (under suggestions, or for a human-authored filing)
 #   bonsai --trunk projects --author human unlink taproot <item> \
 #     --reason replaced --text "misfiled"
 
@@ -344,8 +351,9 @@ The human runs `bonsai --trunk X --author human approve <hash>` (or `--last`),
 and the event lands authored by them; the proposal record keeps you as the
 submitter. Only then is the content live for citing and filing.
 
-In a `first-party` Trunk, agent writes land directly. `bonsai --trunk X policy`
-shows which preset is in force; the human sets it.
+In a `first-party` Trunk, agent writes land directly, including `choice` and
+`name` facts and the bulk helpers (`sync`, `link --under`, `track`). `bonsai
+--trunk X policy` shows which preset is in force; the human sets it.
 
 ## Appendix: what a Trunk's `_root` schema carries
 
@@ -389,6 +397,7 @@ unresolvable reference.
 ## Not for agents yet
 
 - `track` / `refresh` — no roots are registered in a fresh Trunk; a track
-  without a root is a dead pointer.
+  without a root is a dead pointer. Under `first-party`, an agent may `track`
+  once a root exists.
 - `mark` (sensitivity) and `policy --set` — human/root only by design.
 - `withdraw` — only to correct your own write, and never to replace content.

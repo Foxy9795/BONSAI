@@ -130,7 +130,7 @@ approval queue stays in the CLI (see `docs/user-guide.md`).
 ## Authority & Storage
 
 - **Trunks** are fully isolated stores (own CAS + log). Searches never cross Trunks.
-- **Agent policy** is per-Trunk: `forbidden` rejects agent writes; `suggestions` (default) queues them as `rejected-claim` proposals for human `approve`/`decline`; `first-party` lets most agent writes land directly. The exact per-command outcome for each preset is [`docs/policy.md`](docs/policy.md).
+- **Agent policy** is per-Trunk: `forbidden` rejects agent writes; `suggestions` (default) queues them as `rejected-claim` proposals for human `approve`/`decline`; `first-party` lets agent content writes land directly, including `choice` and `name` facts and the bulk `sync`/`link --under`/`track` helpers. The exact per-command outcome for each preset is [`docs/policy.md`](docs/policy.md).
 - **Tamper-evidence, not authentication:** `--author` is self-declared. `verify` checks the hash chain against `<store>/log.db.head` and re-hashes stored blobs.
 - **Storage:** A planted Trunk lives at `$XDG_DATA_HOME/bonsai/<name>` (typically `~/.local/share/bonsai/<name>`) and is registered in `~/.config/bonsai/trunks.json`. A command resolves its store as `--root <path>` (that exact path) → `--trunk <name>` → `$BONSAI_ROOT` (that exact path) → `$BONSAI_TRUNK` → the registry's current Trunk → `~/.bonsai/` as a last-resort default. Stores are created owner-only (`0700`/`0600`); under a `setgid` parent directory (or with `bonsai plant --shared` / `bonsai init --shared`) they use shared group modes (`02770`/`0660`).
 

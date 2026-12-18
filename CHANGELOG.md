@@ -15,6 +15,9 @@ ISO 8601 (UTC). See [docs/releasing.md](docs/releasing.md) for the process.
 - Upgrade the watcher's `notify` dependency to 9.0.0, raising the minimum
   supported Rust version to 1.91.0 and allowing the `BSL-1.0` license for its
   `xxhash-rust` dependency.
+- In a `first-party` Trunk, agents can now write `choice` and `name` facts
+  directly and run `sync`, `link --under`, and an initial `track` as `agent`;
+  `suggestions` still queues `choice` and forbids `name`.
 
 ### Fixed
 

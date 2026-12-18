@@ -151,7 +151,7 @@ fn build_default_policy() -> Policy {
 }
 
 /// The agent rows a preset may move. Everything else is pinned.
-pub const RELAXABLE_KEYS: [PolicyKey; 13] = [
+pub const RELAXABLE_KEYS: [PolicyKey; 17] = [
     key(Agent, EventType::ArtifactArrived),
     key(Agent, EventType::BeliefAdded),
     key(Agent, EventType::Link),
@@ -168,14 +168,11 @@ pub const RELAXABLE_KEYS: [PolicyKey; 13] = [
     key_disc(Agent, EventType::FactReplaced, FactKind::Track.as_str()),
     key_disc(Agent, EventType::FactAdded, FactKind::Value.as_str()),
     key_disc(Agent, EventType::FactReplaced, FactKind::Value.as_str()),
-    key(Agent, EventType::Withdraw),
-];
-
-/// The rows that move in one direction only: no preset lifts a choice to
-/// ``allow`` (D87), but ``forbidden`` clears it all the same.
-pub const PROPOSAL_ONLY_KEYS: [PolicyKey; 2] = [
     key_disc(Agent, EventType::FactAdded, FactKind::Choice.as_str()),
     key_disc(Agent, EventType::FactReplaced, FactKind::Choice.as_str()),
+    key_disc(Agent, EventType::FactAdded, FactKind::Name.as_str()),
+    key_disc(Agent, EventType::FactReplaced, FactKind::Name.as_str()),
+    key(Agent, EventType::Withdraw),
 ];
 
 /// The effective policy under a named agent preset.
@@ -183,7 +180,7 @@ pub fn effective_policy(preset: Preset) -> Policy {
     let mut policy = build_default_policy();
     match preset {
         Preset::Forbidden => {
-            for k in RELAXABLE_KEYS.iter().chain(PROPOSAL_ONLY_KEYS.iter()) {
+            for k in RELAXABLE_KEYS.iter() {
                 policy.remove(k);
             }
         }

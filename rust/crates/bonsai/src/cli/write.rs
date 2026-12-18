@@ -985,11 +985,11 @@ fn link_many(
     except: &[String],
     dry_run: bool,
 ) -> Result<i32, CliError> {
-    if author == "agent" {
-        return Err(CliError("bulk link is human/root only: one command would queue N agent proposals; link items individually or have a human run it".into()));
-    }
     let r = store_root(root, trunk)?;
     let mut contract = open(&r);
+    if author == "agent" && contract.policy() != "first-party" {
+        return Err(CliError("bulk link is human/root only outside first-party: one command would queue N agent proposals; link items individually or have a human run it".into()));
+    }
     let folded = contract.fold(None);
     let topic_id = resolve_topic(&folded, topic)?;
     let include = selectors(under, "--under")?;
@@ -1444,11 +1444,12 @@ pub fn cmd_track(
         }
         let head = latest_arrivals(contract.log()).get(&uri).cloned();
         let is_agent = author == "agent";
-        if is_agent && head.is_none() {
-            return Err(CliError(format!("{} has no live arrival; an agent may only track an existing document (a human must arrive the first version)", py_repr_str(&uri))));
+        let first_party = contract.policy() == "first-party";
+        if is_agent && head.is_none() && !first_party {
+            return Err(CliError(format!("{} has no live arrival; an agent may only track an existing document outside first-party (a human must arrive the first version)", py_repr_str(&uri))));
         }
         let mut arrived = false;
-        if !is_agent {
+        if !is_agent || first_party {
             let mut data: Option<Vec<u8>> = None;
             if head.is_none() {
                 let p = path.clone().ok_or_else(|| CliError(format!("{} has no live arrival and no readable file; register a root or arrive the bytes first", py_repr_str(&uri))))?;
@@ -1795,8 +1796,8 @@ pub fn cmd_sync(
                 )));
             }
             a
-        } else if !dry_run && author(author_)? == "agent" {
-            return Err(CliError("bulk sync is human/root only: one command would queue N agent proposals; use --propose to queue them deliberately".into()));
+        } else if !dry_run && author(author_)? == "agent" && contract.policy() != "first-party" {
+            return Err(CliError("bulk sync is human/root only outside first-party: one command would queue N agent proposals; use --propose to queue them deliberately".into()));
         } else {
             author(author_)?.to_string()
         };
